@@ -29,9 +29,18 @@ export type BooleanField =
   | "nausea_vomiting"
   | "anxiety_feeling_of_doom"
 
+export type Sexo = "masculino" | "feminino" | "prefiro_nao_dizer"
+
+export const SEXO_OPTIONS: { value: Sexo; label: string }[] = [
+  { value: "masculino", label: "Masculino" },
+  { value: "feminino", label: "Feminino" },
+  { value: "prefiro_nao_dizer", label: "Prefiro não dizer" },
+]
+
 export type WizardState = Record<BooleanField, boolean> & {
   tempo_inicio_sintomas: string
   age: number | ""
+  sexo: Sexo | ""
 }
 
 export const FAST_FIELDS: BooleanField[] = ["face_caida", "braco_fraco", "fala_alterada"]
@@ -66,7 +75,15 @@ export function createInitialWizardState(): WizardState {
     anxiety_feeling_of_doom: false,
     tempo_inicio_sintomas: "",
     age: "",
+    sexo: "",
   }
+}
+
+export interface EmergenciaContacto {
+  numero: "111" | "112" | string
+  servico: "CISP" | "INEMA" | string
+  motivo: string
+  prioridade: "critica" | "alta" | "media"
 }
 
 export interface AssessmentResult {
@@ -75,12 +92,15 @@ export interface AssessmentResult {
   probabilidade: number | null
   fonte_alerta: AlertSource
   disclaimer: string
+  fatores_contribuintes: string[]
+  emergencia_contacto: EmergenciaContacto | null
 }
 
 export interface HistoryEntry extends AssessmentResult {
   id?: number | string
   created_at: string
   age: number
+  sexo?: Sexo | string | null
 }
 
 export interface RiskConfig {

@@ -2,7 +2,7 @@
 
 import { useMemo } from "react"
 import { motion } from "framer-motion"
-import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, XAxis } from "recharts"
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis, YAxis } from "recharts"
 import { Activity, AlertTriangle, ClipboardList } from "lucide-react"
 import { getRiskConfig, type HistoryEntry, type RiskLevel } from "@/lib/avc"
 import { useHistory } from "@/lib/use-history"
@@ -53,7 +53,29 @@ function aggregate(history: HistoryEntry[]) {
       value,
     }))
 
-  return { total, highCount, mostCommon, distribution, timeline }
+  // distribution of risk grouped by sexo
+  const SEXO_LABELS: Record<string, string> = {
+    masculino: "Masculino",
+    feminino: "Feminino",
+    prefiro_nao_dizer: "Não especificado",
+  }
+  const sexOrder = ["Masculino", "Feminino", "Não especificado"]
+  const bySexMap: Record<string, Record<string, number>> = {}
+  for (const h of history) {
+    const raw = (h.sexo ?? "").toString()
+    const label = SEXO_LABELS[raw] ?? "Não especificado"
+    bySexMap[label] = bySexMap[label] ?? {}
+    bySexMap[label][h.resultado_risco] = (bySexMap[label][h.resultado_risco] ?? 0) + 1
+  }
+  const bySex = sexOrder
+    .filter((label) => bySexMap[label])
+    .map((label) => {
+      const row: Record<string, string | number> = { sexo: label }
+      for (const level of RISK_ORDER) row[level] = bySexMap[label][level] ?? 0
+      return row
+    })
+
+  return { total, highCount, mostCommon, distribution, timeline, bySex }
 }
 
 function StatCard({
@@ -105,6 +127,14 @@ export function DashboardScreen({ onStart }: { onStart: () => void }) {
   }, [data.distribution])
 
   const areaConfig: ChartConfig = { value: { label: "Avaliações", color: "var(--primary)" } }
+
+  const sexConfig = useMemo<ChartConfig>(() => {
+    const cfg: ChartConfig = {}
+    for (const level of RISK_ORDER) {
+      cfg[level] = { label: getRiskConfig(level).short, color: getRiskConfig(level).color }
+    }
+    return cfg
+  }, [])
 
   if (isLoading) {
     return (
@@ -216,6 +246,40 @@ export function DashboardScreen({ onStart }: { onStart: () => void }) {
           </CardContent>
         </Card>
       </div>
+
+      <Card className="rounded-2xl shadow-sm">
+        <CardHeader>
+          <CardTitle>Risco por sexo</CardTitle>
+          <CardDescription>Distribuição dos níveis de risco agrupados por sexo</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ChartContainer config={sexConfig} className="aspect-video max-h-[280px] w-full">
+            <BarChart data={data.bySex} margin={{ left: 4, right: 8, top: 8 }}>
+              <CartesianGrid vertical={false} />
+              <XAxis dataKey="sexo" tickLine={false} axisLine={false} tickMargin={8} />
+              <YAxis tickLine={false} axisLine={false} width={28} allowDecimals={false} />
+              <ChartTooltip content={<ChartTooltipContent />} />
+              {RISK_ORDER.map((level) => (
+                <Bar
+                  key={level}
+                  dataKey={level}
+                  stackId="risk"
+                  fill={getRiskConfig(level).color}
+                  radius={level === "emergencia_fast" ? [6, 6, 0, 0] : [0, 0, 0, 0]}
+                />
+              ))}
+            </BarChart>
+          </ChartContainer>
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+            {RISK_ORDER.map((level) => (
+              <span key={level} className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                <span className="size-2.5 rounded-full" style={{ backgroundColor: getRiskConfig(level).color }} aria-hidden />
+                {getRiskConfig(level).short}
+              </span>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   )
 }

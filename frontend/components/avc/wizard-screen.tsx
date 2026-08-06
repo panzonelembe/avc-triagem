@@ -29,6 +29,8 @@ import {
 import {
   type BooleanField,
   FAST_FIELDS,
+  SEXO_OPTIONS,
+  type Sexo,
   TEMPO_OPTIONS,
   type WizardState,
 } from "@/lib/avc"
@@ -53,7 +55,7 @@ const STEPS: { title: string; intro: string }[] = [
   { title: "Coração e Circulação", intro: "Agora sobre o seu coração e circulação." },
   { title: "Respiração e Energia", intro: "Sobre a sua respiração e níveis de energia." },
   { title: "Outros Sinais", intro: "Só mais alguns sinais gerais." },
-  { title: "Só mais um detalhe", intro: "Por último, a sua idade nos ajuda a avaliar melhor o risco." },
+  { title: "Só mais um detalhe", intro: "Por último, a sua idade e sexo ajudam-nos a avaliar melhor o risco." },
 ]
 
 const FAST_CARDS: FieldDef[] = [
@@ -104,6 +106,8 @@ export function WizardScreen({
   const fastTriggered = FAST_FIELDS.some((f) => state[f])
   const ageNum = typeof state.age === "number" ? state.age : Number(state.age)
   const ageValid = Number.isFinite(ageNum) && ageNum >= 1 && ageNum <= 129
+  const sexoValid = state.sexo !== ""
+  const finalStepValid = ageValid && sexoValid
 
   const go = (next: number) => {
     setDirection(next > step ? 1 : -1)
@@ -118,12 +122,12 @@ export function WizardScreen({
     go(step - 1)
   }
 
-  const canAdvance = step < 4 ? true : ageValid
+  const canAdvance = step < 4 ? true : finalStepValid
 
   const handleNext = () => {
     if (step < 4) {
       go(step + 1)
-    } else if (ageValid) {
+    } else if (finalStepValid) {
       onSubmit()
     }
   }
@@ -257,29 +261,57 @@ export function WizardScreen({
             </div>
           )}
 
-          {/* Step 5 - age */}
+          {/* Step 5 - age & sexo */}
           {step === 4 && (
-            <Field data-invalid={state.age !== "" && !ageValid ? true : undefined}>
-              <FieldLabel htmlFor="age">A sua idade</FieldLabel>
-              <Input
-                id="age"
-                inputMode="numeric"
-                type="number"
-                min={1}
-                max={129}
-                placeholder="Ex.: 58"
-                aria-invalid={state.age !== "" && !ageValid ? true : undefined}
-                className="h-13 rounded-xl text-lg"
-                value={state.age === "" ? "" : state.age}
-                onChange={(e) => {
-                  const val = e.target.value
-                  setField("age", val === "" ? "" : Number(val))
-                }}
-              />
-              {state.age !== "" && !ageValid ? (
-                <p className="text-sm text-destructive">Introduza uma idade entre 1 e 129.</p>
-              ) : null}
-            </Field>
+            <div className="flex flex-col gap-5">
+              <Field data-invalid={state.age !== "" && !ageValid ? true : undefined}>
+                <FieldLabel htmlFor="age">A sua idade</FieldLabel>
+                <Input
+                  id="age"
+                  inputMode="numeric"
+                  type="number"
+                  min={1}
+                  max={129}
+                  placeholder="Ex.: 58"
+                  aria-invalid={state.age !== "" && !ageValid ? true : undefined}
+                  className="h-13 rounded-xl text-lg"
+                  value={state.age === "" ? "" : state.age}
+                  onChange={(e) => {
+                    const val = e.target.value
+                    setField("age", val === "" ? "" : Number(val))
+                  }}
+                />
+                {state.age !== "" && !ageValid ? (
+                  <p className="text-sm text-destructive">Introduza uma idade entre 1 e 129.</p>
+                ) : null}
+              </Field>
+
+              <Field>
+                <FieldLabel>O seu sexo</FieldLabel>
+                <div role="radiogroup" aria-label="Sexo" className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  {SEXO_OPTIONS.map((opt) => {
+                    const selected = state.sexo === opt.value
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => setField("sexo", opt.value as Sexo)}
+                        className={cn(
+                          "flex h-12 items-center justify-center rounded-xl border px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/40",
+                          selected
+                            ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                            : "border-border bg-card text-foreground hover:bg-secondary",
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </Field>
+            </div>
           )}
         </motion.div>
       </AnimatePresence>
