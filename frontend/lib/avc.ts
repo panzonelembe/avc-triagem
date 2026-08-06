@@ -1,0 +1,173 @@
+export const API_BASE = "http://localhost:5000"
+
+export type Screen = "welcome" | "wizard" | "loading" | "result" | "history" | "dashboard"
+
+export type RiskLevel = "emergencia_fast" | "alto" | "moderado" | "baixo"
+export type AlertSource = "regra_fast" | "modelo_ml"
+
+export type BooleanField =
+  // Step 1 - FAST
+  | "face_caida"
+  | "braco_fraco"
+  | "fala_alterada"
+  // Step 2 - heart & circulation
+  | "chest_pain"
+  | "irregular_heartbeat"
+  | "high_blood_pressure"
+  | "chest_discomfort_activity"
+  | "cold_hands_feet"
+  // Step 3 - breathing & energy
+  | "shortness_of_breath"
+  | "fatigue_weakness"
+  | "snoring_sleep_apnea"
+  | "persistent_cough"
+  | "excessive_sweating"
+  // Step 4 - other signs
+  | "dizziness"
+  | "swelling_edema"
+  | "pain_neck_jaw_shoulder_back"
+  | "nausea_vomiting"
+  | "anxiety_feeling_of_doom"
+
+export type WizardState = Record<BooleanField, boolean> & {
+  tempo_inicio_sintomas: string
+  age: number | ""
+}
+
+export const FAST_FIELDS: BooleanField[] = ["face_caida", "braco_fraco", "fala_alterada"]
+
+export const TEMPO_OPTIONS = [
+  "Menos de 1 hora",
+  "1-3 horas",
+  "3-6 horas",
+  "Mais de 6 horas",
+  "Não sei",
+] as const
+
+export function createInitialWizardState(): WizardState {
+  return {
+    face_caida: false,
+    braco_fraco: false,
+    fala_alterada: false,
+    chest_pain: false,
+    irregular_heartbeat: false,
+    high_blood_pressure: false,
+    chest_discomfort_activity: false,
+    cold_hands_feet: false,
+    shortness_of_breath: false,
+    fatigue_weakness: false,
+    snoring_sleep_apnea: false,
+    persistent_cough: false,
+    excessive_sweating: false,
+    dizziness: false,
+    swelling_edema: false,
+    pain_neck_jaw_shoulder_back: false,
+    nausea_vomiting: false,
+    anxiety_feeling_of_doom: false,
+    tempo_inicio_sintomas: "",
+    age: "",
+  }
+}
+
+export interface AssessmentResult {
+  resultado_risco: RiskLevel
+  mensagem: string
+  probabilidade: number | null
+  fonte_alerta: AlertSource
+  disclaimer: string
+}
+
+export interface HistoryEntry extends AssessmentResult {
+  id?: number | string
+  created_at: string
+  age: number
+}
+
+export interface RiskConfig {
+  level: RiskLevel
+  label: string
+  short: string
+  color: string // css variable token name (without var())
+  soft: string
+  fg: string
+}
+
+export const RISK_CONFIG: Record<RiskLevel, RiskConfig> = {
+  emergencia_fast: {
+    level: "emergencia_fast",
+    label: "Emergência",
+    short: "Emergência",
+    color: "var(--risk-emergency)",
+    soft: "var(--risk-emergency-soft)",
+    fg: "var(--risk-emergency-foreground)",
+  },
+  alto: {
+    level: "alto",
+    label: "Risco Alto",
+    short: "Alto",
+    color: "var(--risk-high)",
+    soft: "var(--risk-high-soft)",
+    fg: "var(--risk-high-foreground)",
+  },
+  moderado: {
+    level: "moderado",
+    label: "Risco Moderado",
+    short: "Moderado",
+    color: "var(--risk-moderate)",
+    soft: "var(--risk-moderate-soft)",
+    fg: "var(--risk-moderate-foreground)",
+  },
+  baixo: {
+    level: "baixo",
+    label: "Risco Baixo",
+    short: "Baixo",
+    color: "var(--risk-low)",
+    soft: "var(--risk-low-soft)",
+    fg: "var(--risk-low-foreground)",
+  },
+}
+
+export function getRiskConfig(level: RiskLevel | string): RiskConfig {
+  return RISK_CONFIG[level as RiskLevel] ?? RISK_CONFIG.baixo
+}
+
+export function buildPayload(state: WizardState) {
+  const { age, ...rest } = state
+  return {
+    ...rest,
+    age: typeof age === "number" ? age : Number(age),
+  }
+}
+
+export async function submitAssessment(state: WizardState): Promise<AssessmentResult> {
+  const res = await fetch(`${API_BASE}/api/avaliar`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(buildPayload(state)),
+  })
+  if (!res.ok) {
+    throw new Error(`Erro do servidor (${res.status})`)
+  }
+  return (await res.json()) as AssessmentResult
+}
+
+export async function fetchHistory(): Promise<HistoryEntry[]> {
+  const res = await fetch(`${API_BASE}/api/historico`)
+  if (!res.ok) {
+    throw new Error(`Erro do servidor (${res.status})`)
+  }
+  const data = await res.json()
+  return Array.isArray(data) ? (data as HistoryEntry[]) : []
+}
+
+export function formatDate(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  return new Intl.DateTimeFormat("pt-PT", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(d)
+}
