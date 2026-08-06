@@ -28,6 +28,10 @@ export function buildReportDoc(result: AssessmentResult): jsPDF {
   doc.text("CuidaAVC", margin, y)
 
   doc.setFont("helvetica", "normal")
+  doc.setFontSize(11)
+  doc.setTextColor(37, 99, 235)
+  doc.text("Smart Stroke Triage System", margin, y + 16)
+
   doc.setFontSize(10)
   doc.setTextColor(100, 116, 139)
   const now = new Intl.DateTimeFormat("pt-PT", {
@@ -37,9 +41,9 @@ export function buildReportDoc(result: AssessmentResult): jsPDF {
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date())
-  doc.text(`Relatório de avaliação · ${now}`, margin, y + 16)
+  doc.text(`Relatório de avaliação · ${now}`, margin, y + 32)
 
-  line(40)
+  line(56)
   doc.setDrawColor(226, 232, 240)
   doc.line(margin, y, pageWidth - margin, y)
   line(28)
