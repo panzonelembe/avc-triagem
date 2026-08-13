@@ -1,15 +1,17 @@
 export const API_BASE = "http://localhost:5000"
 
-export type Screen = "welcome" | "wizard" | "loading" | "result" | "history" | "dashboard"
+export type Screen = "welcome" | "wizard" | "loading" | "result" | "history" | "dashboard" | "informacao"
 
 export type RiskLevel = "emergencia_fast" | "alto" | "moderado" | "baixo"
 export type AlertSource = "regra_fast" | "modelo_ml"
 
 export type BooleanField =
-  // Step 1 - FAST
+  // Step 1 - BE-FAST
   | "face_caida"
   | "braco_fraco"
   | "fala_alterada"
+  | "equilibrio_alterado"
+  | "visao_alterada"
   // Step 2 - heart & circulation
   | "chest_pain"
   | "irregular_heartbeat"
@@ -43,7 +45,16 @@ export type WizardState = Record<BooleanField, boolean> & {
   sexo: Sexo | ""
 }
 
-export const FAST_FIELDS: BooleanField[] = ["face_caida", "braco_fraco", "fala_alterada"]
+export const BEFAST_FIELDS: BooleanField[] = [
+  "face_caida",
+  "braco_fraco",
+  "fala_alterada",
+  "equilibrio_alterado",
+  "visao_alterada",
+]
+
+// Backwards-compatible alias.
+export const FAST_FIELDS = BEFAST_FIELDS
 
 export const TEMPO_OPTIONS = [
   "Menos de 1 hora",
@@ -58,6 +69,8 @@ export function createInitialWizardState(): WizardState {
     face_caida: false,
     braco_fraco: false,
     fala_alterada: false,
+    equilibrio_alterado: false,
+    visao_alterada: false,
     chest_pain: false,
     irregular_heartbeat: false,
     high_blood_pressure: false,
@@ -87,12 +100,15 @@ export interface EmergenciaContacto {
 }
 
 export interface AssessmentResult {
+  id?: number
   resultado_risco: RiskLevel
   mensagem: string
   probabilidade: number | null
   fonte_alerta: AlertSource
   disclaimer: string
   fatores_contribuintes: string[]
+  sintomas_adicionais: string[]
+  explicacao_narrativa: string
   emergencia_contacto: EmergenciaContacto | null
 }
 
@@ -178,6 +194,39 @@ export async function fetchHistory(): Promise<HistoryEntry[]> {
   }
   const data = await res.json()
   return Array.isArray(data) ? (data as HistoryEntry[]) : []
+}
+
+export interface AssistantResponse {
+  resposta?: string
+  erro?: string
+}
+
+/**
+ * Asks the backend assistant a question. Rejects on offline, timeout (~8s),
+ * non-200 responses, or a payload without a usable "resposta" — callers should
+ * treat any rejection as "assistant unavailable" and fall back to the FAQ.
+ */
+export async function askAssistant(pergunta: string, timeoutMs = 8000): Promise<string> {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    throw new Error("offline")
+  }
+
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    const res = await fetch(`${API_BASE}/api/assistente`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pergunta }),
+      signal: controller.signal,
+    })
+    if (!res.ok) throw new Error(`assistant unavailable (${res.status})`)
+    const data = (await res.json()) as AssistantResponse
+    if (!data.resposta) throw new Error(data.erro || "assistant unavailable")
+    return data.resposta
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 export function formatDate(iso: string): string {

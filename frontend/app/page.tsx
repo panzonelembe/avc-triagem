@@ -17,6 +17,7 @@ import { LoadingScreen } from "@/components/avc/loading-screen"
 import { ResultScreen } from "@/components/avc/result-screen"
 import { HistoryScreen } from "@/components/avc/history-screen"
 import { DashboardScreen } from "@/components/avc/dashboard-screen"
+import { InformacaoScreen } from "@/components/avc/informacao-screen"
 import { ErrorState } from "@/components/avc/states"
 
 const MIN_LOADING_MS = 1800
@@ -117,6 +118,8 @@ export default function Page() {
               <HistoryScreen onStart={startNew} />
             ) : screen === "dashboard" ? (
               <DashboardScreen onStart={startNew} />
+            ) : screen === "informacao" ? (
+              <InformacaoScreen />
             ) : (
               <WelcomeScreen onStart={startNew} onNavigate={navigate} hasHistory={hasHistory} />
             )}

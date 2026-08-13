@@ -3,15 +3,19 @@
 import { useMemo, useState } from "react"
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
 import {
+  Accessibility,
   ArrowLeft,
   ArrowRight,
   BatteryLow,
+  ChevronDown,
   CloudLightning,
   Dumbbell,
+  Eye,
   Footprints,
   Frown,
   Gauge,
   HeartPulse,
+  Info,
   type LucideIcon,
   Moon,
   Orbit,
@@ -51,7 +55,11 @@ import { cn } from "@/lib/utils"
 type FieldDef = { field: BooleanField; label: string; icon: LucideIcon }
 
 const STEPS: { title: string; intro: string }[] = [
-  { title: "Sinais de Emergência", intro: "Estes são sinais reconhecidos mundialmente para identificar rapidamente um possível AVC." },
+  {
+    title: "Sinais BE-FAST",
+    intro:
+      "BE-FAST é um critério clínico mundial - mais completo que o FAST tradicional - que ajuda a identificar rapidamente sinais de AVC, incluindo tipos que o FAST sozinho pode não detectar.",
+  },
   { title: "Coração e Circulação", intro: "Agora sobre o seu coração e circulação." },
   { title: "Respiração e Energia", intro: "Sobre a sua respiração e níveis de energia." },
   { title: "Outros Sinais", intro: "Só mais alguns sinais gerais." },
@@ -59,6 +67,8 @@ const STEPS: { title: string; intro: string }[] = [
 ]
 
 const FAST_CARDS: FieldDef[] = [
+  { field: "equilibrio_alterado", label: "Perdeu o equilíbrio ou tem dificuldade em andar de repente?", icon: Accessibility },
+  { field: "visao_alterada", label: "Teve perda de visão súbita ou visão turva/dupla?", icon: Eye },
   { field: "face_caida", label: "O rosto está caído ou assimétrico de um lado?", icon: Smile },
   { field: "braco_fraco", label: "Um braço está fraco ou não consegue levantar os dois igualmente?", icon: Dumbbell },
   { field: "fala_alterada", label: "A fala está enrolada ou incompreensível?", icon: Speech },
@@ -102,6 +112,7 @@ export function WizardScreen({
   const reduce = useReducedMotion()
   const [step, setStep] = useState(0)
   const [direction, setDirection] = useState(1)
+  const [infoOpen, setInfoOpen] = useState(false)
 
   const fastTriggered = FAST_FIELDS.some((f) => state[f])
   const ageNum = typeof state.age === "number" ? state.age : Number(state.age)
@@ -191,9 +202,43 @@ export function WizardScreen({
             <p className="text-sm leading-relaxed text-muted-foreground text-pretty">{current.intro}</p>
           </div>
 
-          {/* Step 1 - FAST */}
+          {/* Step 1 - BE-FAST */}
           {step === 0 && (
             <div className="flex flex-col gap-3">
+              <div className="rounded-2xl border border-border bg-muted/60">
+                <button
+                  type="button"
+                  onClick={() => setInfoOpen((o) => !o)}
+                  aria-expanded={infoOpen}
+                  className="flex w-full items-center gap-2.5 rounded-2xl px-4 py-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+                >
+                  <Info className="size-4 shrink-0 text-primary" aria-hidden />
+                  <span className="flex-1 text-sm font-medium text-foreground">
+                    Porquê BE-FAST e não só FAST?
+                  </span>
+                  <ChevronDown
+                    className={cn("size-4 shrink-0 text-muted-foreground transition-transform", infoOpen && "rotate-180")}
+                    aria-hidden
+                  />
+                </button>
+                <AnimatePresence initial={false}>
+                  {infoOpen && (
+                    <motion.div
+                      initial={reduce ? false : { height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: reduce ? 0 : 0.25, ease: "easeInOut" }}
+                      className="overflow-hidden"
+                    >
+                      <p className="px-4 pb-3.5 text-sm leading-relaxed text-muted-foreground text-pretty">
+                        Estudos mostram que adicionar Equilíbrio e Visão aumenta significativamente a detecção de AVC que
+                        afectam a parte posterior do cérebro.
+                      </p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
               {FAST_CARDS.map((c) => (
                 <ToggleCard
                   key={c.field}

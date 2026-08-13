@@ -1,7 +1,7 @@
 "use client"
 
 import { motion, useReducedMotion } from "framer-motion"
-import { ArrowRight, Clock, History, LayoutDashboard, ShieldCheck } from "lucide-react"
+import { ArrowRight, BookOpen, Clock, History, LayoutDashboard, ShieldCheck } from "lucide-react"
 import type { Screen } from "@/lib/avc"
 import { Button } from "@/components/ui/button"
 import { BreathingHeart } from "@/components/avc/heart-pulse"
@@ -62,18 +62,24 @@ export function WelcomeScreen({
           <ArrowRight data-icon="inline-end" className="transition-transform group-hover:translate-x-0.5" />
         </Button>
 
-        {hasHistory ? (
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" size="sm" className="rounded-full text-muted-foreground" onClick={() => onNavigate("history")}>
-              <History data-icon="inline-start" />
-              Ver histórico
-            </Button>
-            <Button variant="ghost" size="sm" className="rounded-full text-muted-foreground" onClick={() => onNavigate("dashboard")}>
-              <LayoutDashboard data-icon="inline-start" />
-              Painel
-            </Button>
-          </div>
-        ) : null}
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {hasHistory ? (
+            <>
+              <Button variant="ghost" size="sm" className="rounded-full text-muted-foreground" onClick={() => onNavigate("history")}>
+                <History data-icon="inline-start" />
+                Ver histórico
+              </Button>
+              <Button variant="ghost" size="sm" className="rounded-full text-muted-foreground" onClick={() => onNavigate("dashboard")}>
+                <LayoutDashboard data-icon="inline-start" />
+                Painel
+              </Button>
+            </>
+          ) : null}
+          <Button variant="ghost" size="sm" className="rounded-full text-muted-foreground" onClick={() => onNavigate("informacao")}>
+            <BookOpen data-icon="inline-start" />
+            Informação
+          </Button>
+        </div>
       </motion.div>
 
       <motion.div

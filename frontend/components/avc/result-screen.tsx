@@ -10,6 +10,7 @@ import {
   History,
   Info,
   LayoutDashboard,
+  Lightbulb,
   Phone,
   RefreshCw,
   Share2,
@@ -70,6 +71,12 @@ function EmergencyBanner({ contacto }: { contacto: EmergenciaContacto }) {
       className="flex flex-col gap-1 rounded-2xl p-1 shadow-lg"
       style={{ backgroundColor: style.bg }}
     >
+      {/*
+        Real anchor with a tel: href (never a JS-only onClick) — some mobile
+        browsers only trigger the dialer from a genuine tel: link. Note: tel:
+        links only open a dialer on actual phones (mobile browser or installed
+        PWA); on desktop they do nothing. That is expected OS behaviour, not a bug.
+      */}
       <a
         ref={ref}
         href={`tel:${contacto.numero}`}
@@ -100,6 +107,9 @@ export function ResultScreen({
   const Icon = RISK_ICON[result.resultado_risco] ?? CircleCheck
   const isML = result.fonte_alerta === "modelo_ml"
   const fatores = result.fatores_contribuintes ?? []
+  const adicionais = result.sintomas_adicionais ?? []
+  // Only show "outros sintomas" that are not already listed as contributing signs.
+  const outrosSintomas = adicionais.filter((s) => !fatores.includes(s))
   const [sharing, setSharing] = useState(false)
   const [canShare, setCanShare] = useState(false)
 
@@ -188,17 +198,28 @@ export function ResultScreen({
 
           <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-xs font-medium text-secondary-foreground">
             {isML ? <BrainCog className="size-3.5" aria-hidden /> : <ShieldAlert className="size-3.5" aria-hidden />}
-            Avaliado por: {isML ? "Inteligência Artificial" : "Regra Clínica FAST"}
+            Avaliado por: {isML ? "Inteligência Artificial" : "Critério Clínico BE-FAST"}
           </span>
         </div>
       </Card>
 
-      {/* Fatores contribuintes */}
+      {/* Porque este resultado? — full narrative explanation */}
+      {result.explicacao_narrativa ? (
+        <Card className="rounded-2xl p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <Lightbulb className="size-4.5 shrink-0 text-primary" aria-hidden />
+            <h3 className="text-base font-semibold text-foreground">Porque este resultado?</h3>
+          </div>
+          <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground text-pretty">
+            {result.explicacao_narrativa}
+          </p>
+        </Card>
+      ) : null}
+
+      {/* Sinais identificados */}
       {fatores.length > 0 ? (
         <Card className="rounded-2xl p-4 shadow-sm">
-          <p className="text-sm font-medium text-foreground text-pretty">
-            Este resultado foi influenciado principalmente por:
-          </p>
+          <p className="text-sm font-medium text-foreground text-pretty">Sinais identificados:</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {fatores.map((fator, i) => (
               <span
@@ -206,6 +227,23 @@ export function ResultScreen({
                 className="inline-flex items-center rounded-full bg-secondary px-3 py-1.5 text-sm font-medium text-secondary-foreground"
               >
                 {fator}
+              </span>
+            ))}
+          </div>
+        </Card>
+      ) : null}
+
+      {/* Outros sintomas reportados */}
+      {outrosSintomas.length > 0 ? (
+        <Card className="rounded-2xl p-4 shadow-sm">
+          <p className="text-sm font-medium text-foreground text-pretty">Outros sintomas reportados:</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {outrosSintomas.map((sintoma, i) => (
+              <span
+                key={`${sintoma}-${i}`}
+                className="inline-flex items-center rounded-full bg-muted px-3 py-1.5 text-sm font-medium text-muted-foreground"
+              >
+                {sintoma}
               </span>
             ))}
           </div>

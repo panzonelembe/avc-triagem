@@ -1,6 +1,6 @@
 "use client"
 
-import { Activity, History, LayoutDashboard } from "lucide-react"
+import { Activity, BookOpen, History, LayoutDashboard } from "lucide-react"
 import type { Screen } from "@/lib/avc"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -51,6 +51,15 @@ export function AppHeader({
           >
             <LayoutDashboard data-icon="inline-start" />
             <span className="hidden sm:inline">Painel</span>
+          </Button>
+          <Button
+            variant={active === "informacao" ? "secondary" : "ghost"}
+            size="sm"
+            className={cn("rounded-full", active === "informacao" && "text-foreground")}
+            onClick={() => onNavigate("informacao")}
+          >
+            <BookOpen data-icon="inline-start" />
+            <span className="hidden sm:inline">Informação</span>
           </Button>
         </nav>
       ) : null}
