@@ -1,10 +1,11 @@
 "use client"
 
 import useSWR from "swr"
-import { fetchHistory, type HistoryEntry } from "@/lib/avc"
+import { getAllAssessments } from "@/lib/local-history"
+import type { HistoryEntry } from "./avc"
 
 export function useHistory() {
-  const { data, error, isLoading, mutate } = useSWR<HistoryEntry[]>("avc-historico", fetchHistory, {
+  const { data, error, isLoading, mutate } = useSWR<HistoryEntry[]>("avc-local-history", getAllAssessments, {
     revalidateOnFocus: false,
     shouldRetryOnError: false,
   })

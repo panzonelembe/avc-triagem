@@ -196,10 +196,17 @@ export function ResultScreen({
             <RadialGauge value={result.probabilidade} color={cfg.color} />
           ) : null}
 
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-xs font-medium text-secondary-foreground">
-            {isML ? <BrainCog className="size-3.5" aria-hidden /> : <ShieldAlert className="size-3.5" aria-hidden />}
-            Avaliado por: {isML ? "Inteligência Artificial" : "Critério Clínico BE-FAST"}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-xs font-medium text-secondary-foreground">
+              {isML ? <BrainCog className="size-3.5" aria-hidden /> : <ShieldAlert className="size-3.5" aria-hidden />}
+              Avaliado por: {isML ? "Inteligência Artificial" : "Critério Clínico BE-FAST"}
+            </span>
+            {result.calculado_offline ? (
+              <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground" title="Calculado offline no dispositivo">
+                Calculado offline no dispositivo
+              </span>
+            ) : null}
+          </div>
         </div>
       </Card>
 

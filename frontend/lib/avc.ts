@@ -1,4 +1,5 @@
-export const API_BASE = "http://localhost:5000"
+export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000"
+
 
 export type Screen = "welcome" | "wizard" | "loading" | "result" | "history" | "dashboard" | "informacao"
 
@@ -100,7 +101,7 @@ export interface EmergenciaContacto {
 }
 
 export interface AssessmentResult {
-  id?: number
+  id?: number | string
   resultado_risco: RiskLevel
   mensagem: string
   probabilidade: number | null
@@ -110,6 +111,8 @@ export interface AssessmentResult {
   sintomas_adicionais: string[]
   explicacao_narrativa: string
   emergencia_contacto: EmergenciaContacto | null
+  // When computed locally (no network) this flag will be set to true.
+  calculado_offline?: boolean
 }
 
 export interface HistoryEntry extends AssessmentResult {
@@ -175,16 +178,58 @@ export function buildPayload(state: WizardState) {
   }
 }
 
+// Attempt to submit to network with a short timeout and fall back to the
+// local predictor. The function also persists every completed assessment to
+// local IndexedDB (see `local-history.ts`) and marks whether the result was
+// calculated offline using `calculado_offline`.
 export async function submitAssessment(state: WizardState): Promise<AssessmentResult> {
-  const res = await fetch(`${API_BASE}/api/avaliar`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(buildPayload(state)),
-  })
-  if (!res.ok) {
-    throw new Error(`Erro do servidor (${res.status})`)
+  const payload = buildPayload(state)
+
+  // If browser knows it's offline, skip network attempt early.
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    const { preverRiscoLocal } = await import("@/lib/prever-local")
+    const resultado = (await preverRiscoLocal(payload)) as AssessmentResult
+    resultado.calculado_offline = true
+    // Save locally as not yet synced.
+    const { saveAssessment } = await import("@/lib/local-history")
+    await saveAssessment(resultado, payload, false)
+    return resultado
   }
-  return (await res.json()) as AssessmentResult
+
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 5000)
+  try {
+    const res = await fetch(`${API_BASE}/api/avaliar`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    })
+
+    if (!res.ok) {
+      throw new Error(`Erro do servidor (${res.status})`)
+    }
+
+    const result = (await res.json()) as AssessmentResult
+    // Persist server result as already synced.
+    const { saveAssessment } = await import("@/lib/local-history")
+    await saveAssessment(result, payload, true)
+    return result
+  } catch (err) {
+    // Network failed or timed out — fall back to local predictor (lazy import).
+    try {
+      const { preverRiscoLocal } = await import("@/lib/prever-local")
+      const resultado = (await preverRiscoLocal(payload)) as AssessmentResult
+      resultado.calculado_offline = true
+      const { saveAssessment } = await import("@/lib/local-history")
+      await saveAssessment(resultado, payload, false)
+      return resultado
+    } catch (inner) {
+      throw err instanceof Error ? err : new Error(String(err))
+    }
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 export async function fetchHistory(): Promise<HistoryEntry[]> {
@@ -202,11 +247,11 @@ export interface AssistantResponse {
 }
 
 /**
- * Asks the backend assistant a question. Rejects on offline, timeout (~8s),
+ * Asks the backend assistant a question. Rejects on offline, timeout (~20s),
  * non-200 responses, or a payload without a usable "resposta" — callers should
  * treat any rejection as "assistant unavailable" and fall back to the FAQ.
  */
-export async function askAssistant(pergunta: string, timeoutMs = 8000): Promise<string> {
+export async function askAssistant(pergunta: string, timeoutMs = 20000): Promise<string> {
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     throw new Error("offline")
   }

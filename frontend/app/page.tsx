@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useState } from "react"
+import { useCallback, useState, useEffect } from "react"
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
 import {
   createInitialWizardState,
@@ -10,6 +10,7 @@ import {
   type WizardState,
 } from "@/lib/avc"
 import { useHistory } from "@/lib/use-history"
+import { initBackgroundSync } from "@/lib/local-history"
 import { AppHeader } from "@/components/avc/app-header"
 import { WelcomeScreen } from "@/components/avc/welcome-screen"
 import { WizardScreen } from "@/components/avc/wizard-screen"
@@ -27,6 +28,13 @@ function delay(ms: number) {
 }
 
 export default function Page() {
+  // Initialize background sync for pending local assessments on mount.
+  // This registers a listener on the browser 'online' event.
+  useEffect(() => {
+    try {
+      initBackgroundSync()
+    } catch {}
+  }, [])
   const reduce = useReducedMotion()
   const [screen, setScreen] = useState<Screen>("welcome")
   const [wizard, setWizard] = useState<WizardState>(createInitialWizardState)
