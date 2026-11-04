@@ -1,0 +1,24 @@
+﻿max_depth,Exatidão no teste,n treino após SMOTE,n teste,Regras
+3,0.8035714285714286,72710,14000,"|--- Idade <= -0.1208
+|   |--- Idade <= -0.5965
+|   |   |--- Ronco/apneia do sono <= 0.5000
+|   |   |   |--- class: 0
+|   |   |--- Ronco/apneia do sono >  0.5000
+|   |   |   |--- class: 0
+|   |--- Idade >  -0.5965
+|   |   |--- Fadiga e fraqueza <= 0.5000
+|   |   |   |--- class: 0
+|   |   |--- Fadiga e fraqueza >  0.5000
+|   |   |   |--- class: 0
+|--- Idade >  -0.1208
+|   |--- Idade <= 0.8307
+|   |   |--- Tosse persistente <= 0.5000
+|   |   |   |--- class: 1
+|   |   |--- Tosse persistente >  0.5000
+|   |   |   |--- class: 1
+|   |--- Idade >  0.8307
+|   |   |--- Fadiga e fraqueza <= 0.5000
+|   |   |   |--- class: 1
+|   |   |--- Fadiga e fraqueza >  0.5000
+|   |   |   |--- class: 1
+"

@@ -1,0 +1,4 @@
+﻿Modelo,VP,VN,FP,FN
+Regressão Logística,9089,4911,0,0
+Floresta Aleatória,8753,4585,326,336
+XGBoost do sistema,9083,4890,21,6

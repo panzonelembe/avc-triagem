@@ -1,0 +1,8 @@
+﻿Medição,Média (ms),Mediana (ms),Percentil 95 (ms),Percentil 99 (ms),Chamadas medidas,Aquecimento descartado,Estado
+Predição backend em processo,9.429396209,6.504841,34.1059747,40.79551219,1000.0,100.0,
+Modelo JavaScript no Node.js,0.07369888999999999,0.0616835,0.110678,0.169259,1000.0,100.0,
+POST /api/avaliar via Flask test client (BD falsa),34.490576868000005,22.9140595,75.52567229999998,116.31572547,1000.0,100.0,
+POST HTTP a servidor local,,,,,,,NÃO MEDIDO: não foi verificado um servidor local ligado a uma base de testes; uma avaliação POST poderia gravar na base real.
+Hardware — CPU,,,,,,,Intel(R) Core(TM) i5-2520M CPU @ 2.50GHz
+Hardware — RAM,,,,,,,7.63 GiB
+Hardware — Sistema operativo,,,,,,,Linux-5.15.0-194-generic-x86_64-with-glibc2.35

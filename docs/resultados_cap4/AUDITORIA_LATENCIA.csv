@@ -1,0 +1,5 @@
+Modalidade,Média anterior (ms),Mediana anterior (ms),P95 anterior (ms),P99 anterior (ms),Média auditoria (ms),Mediana auditoria (ms),P95 auditoria (ms),P99 auditoria (ms),Aquecimento descartado,Chamadas medidas,Estado
+Predição Python em processo,9.429396209,6.504841,34.1059747,40.79551219,11.814847505,9.157467,35.5415342,47.32558832,100,1000,MEDIDO
+Predição JavaScript em Node.js,0.07369889,0.0616835,0.110678,0.169259,0.08695807,0.0639125,0.140045,0.232032,100,1000,MEDIDO
+POST Flask test client com persistência falsa,34.490576868,22.9140595,75.5256723,116.31572547,38.414153352,26.24345,85.96509595,111.50935811,100,1000,MEDIDO
+POST HTTP no serviço ativo,,,,,,,,,0,0,"NÃO EXECUTADO: rota válida persiste na base ativa; PostgreSQL não confirmado; não arriscar escrita. GET /health=200 e GET histórico LIMIT 0=500."

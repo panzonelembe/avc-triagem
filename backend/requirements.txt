@@ -1,0 +1,24 @@
+# --- Backend web ---
+Flask==3.0.3
+flask-cors==4.0.1
+python-dotenv==1.0.1
+
+# --- AI Assistant (Google Gemini) ---
+google-genai==2.18.0
+
+# --- Banco de dados (Postgres, SQL puro) ---
+psycopg2-binary==2.9.9
+yoyo-migrations==8.2.0
+
+# --- Machine Learning ---
+pandas==2.2.2
+numpy==1.26.4
+scikit-learn==1.5.1
+xgboost==2.1.0
+imbalanced-learn==0.12.3
+joblib==1.4.2
+shap==0.46.0
+
+# --- Análise exploratória (opcional, mas útil no relatório) ---
+matplotlib==3.9.0
+seaborn==0.13.2

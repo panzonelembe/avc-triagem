@@ -1,0 +1,40 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:16
+    container_name: avc_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-avc_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-avc_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-avc_triagem}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-avc_user} -d ${POSTGRES_DB:-avc_triagem}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: avc_backend
+    restart: always
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-avc_user}:${POSTGRES_PASSWORD:-avc_pass}@db:5432/${POSTGRES_DB:-avc_triagem}
+      FLASK_ENV: development
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

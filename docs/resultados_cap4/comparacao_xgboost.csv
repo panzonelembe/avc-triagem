@@ -1,0 +1,6 @@
+﻿Item,Valor
+diferença absoluta máxima probabilidade,0.0
+diferença absoluta média probabilidade,0.0
+igual até tolerância 1e-7,True
+métricas pickle guardadas,"{""accuracy"": 0.9980714285714286, ""precision"": 0.9976933216168717, ""recall"": 0.9993398613708879, ""f1"": 0.9985159127136811, ""auc"": 0.9999212968504694, ""confusion_matrix"": {""tn"": 4890, ""fp"": 21, ""fn"": 6, ""tp"": 9083}}"
+diferença métricas teste vs guardadas,"{""accuracy"": 0.0, ""precision"": 0.0, ""recall"": 0.0, ""f1"": 0.0, ""auc"": 0.0}"

@@ -1,0 +1,10 @@
+﻿Caso,HTTP esperado,HTTP obtido,Passou,Detalhe
+GET /health,200,200,True,"{""status"": ""ok""}"
+POST BE-FAST negativo,201,201,True,"{""probabilidade_presente"": true, ""resultado"": ""baixo""}"
+POST BE-FAST positivo,201,201,True,"{""emergência"": true, ""probabilidade_nula"": true}"
+POST idade inválida,400,400,True,"{""erro"": ""Campo 'age' inválido — precisa ser um inteiro entre 1 e 129""}"
+POST campo em falta,400,400,True,"{""erro"": ""Campos em falta: chest_pain""}"
+POST sexo inválido,400,400,True,"{""erro"": ""Campo 'sexo' inválido — use um de: masculino, feminino, prefiro_nao_dizer""}"
+GET /api/historico com BD falsa,200,200,True,"{""registos"": 0}"
+POST /api/assistente pergunta vazia,400,400,True,"{""erro"": ""Campo 'pergunta' em falta ou vazio""}"
+Offline e sincronização no navegador,NÃO EXECUTADO,NÃO EXECUTADO,NÃO EXECUTADO,"NÃO EXECUTADO: requer navegador. Verificar: iniciar avaliação sem rede e confirmar regra BE-FAST local; confirmar probabilidade XGBoost local e apresentação do resultado; confirmar gravação no IndexedDB e estado pendente; recuperar rede e confirmar tentativa POST; verificar resposta bem-sucedida, marcação synced e ausência de duplicados; testar falha de sincronização e nova tentativa."

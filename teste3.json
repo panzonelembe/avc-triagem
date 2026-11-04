@@ -1,0 +1,12 @@
+{
+  "face_caida": false, "braco_fraco": false, "fala_alterada": false,
+  "equilibrio_alterado": false, "visao_alterada": false,
+  "age": 75, "sexo": "masculino",
+  "chest_pain": true, "shortness_of_breath": true, "irregular_heartbeat": true,
+  "fatigue_weakness": true, "dizziness": true, "swelling_edema": true,
+  "pain_neck_jaw_shoulder_back": true, "excessive_sweating": true,
+  "persistent_cough": false, "nausea_vomiting": true,
+  "high_blood_pressure": true, "chest_discomfort_activity": true,
+  "cold_hands_feet": true, "snoring_sleep_apnea": true,
+  "anxiety_feeling_of_doom": true
+}
