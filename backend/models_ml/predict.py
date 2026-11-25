@@ -8,17 +8,45 @@ O artefacto salvo por train_model.py já contém tudo o que precisamos:
   - feature_columns: a ORDEM exacta das colunas esperadas
 """
 
+from pathlib import Path
 import joblib
 import pandas as pd
 
-MODEL_PATH = "models_ml/modelo_final.pkl"
 
-# Carregado uma única vez, no import do módulo (não a cada request)
-_artefacto = joblib.load(MODEL_PATH)
-_model = _artefacto["model"]
-_preprocessor = _artefacto["preprocessor"]
-_feature_columns = _artefacto["feature_columns"]
-_model_name = _artefacto["model_name"]
+class ModeloIndisponivel(RuntimeError):
+    """Exceção levantada quando o modelo preditivo não pôde ser carregado."""
+    pass
+
+
+MODEL_PATH = Path(__file__).resolve().parent / "modelo_final.pkl"
+
+_artefacto = None
+_model = None
+_preprocessor = None
+_feature_columns = None
+_model_name = None
+_erro_carga: str | None = None
+
+# Carregado uma única vez, no import do módulo (não a cada request) com proteção contra falha
+try:
+    _artefacto = joblib.load(MODEL_PATH)
+    _model = _artefacto["model"]
+    _preprocessor = _artefacto["preprocessor"]
+    _feature_columns = _artefacto["feature_columns"]
+    _model_name = _artefacto["model_name"]
+except Exception as e:
+    _erro_carga = str(e)
+
+
+def modelo_disponivel() -> bool:
+    """Indica se o modelo foi carregado com sucesso."""
+    return _artefacto is not None
+
+
+def erro_carga() -> str | None:
+    """Retorna a mensagem de erro ocorrida na carga do artefato, se houver."""
+    return _erro_carga
+
 
 # Faixas de decisão sobre a probabilidade devolvida pelo modelo.
 # Ajustáveis conforme validação clínica/orientação do orientador do projecto.
@@ -39,6 +67,9 @@ def prever_risco(dados: dict) -> tuple[str, float]:
     Recebe o payload já validado da rota /api/avaliar (mesmas chaves de
     SYMPTOM_COLUMNS + 'age') e devolve (resultado_risco, probabilidade).
     """
+    if not modelo_disponivel():
+        raise ModeloIndisponivel(f"Modelo não carregado: {_erro_carga}")
+
     linha = {coluna: dados[coluna] for coluna in _feature_columns}
     X = pd.DataFrame([linha], columns=_feature_columns)
 
@@ -47,6 +78,7 @@ def prever_risco(dados: dict) -> tuple[str, float]:
 
     resultado_risco = _classificar(probabilidade)
     return resultado_risco, round(probabilidade, 4)
+
 
 if __name__ == "__main__":
     casos_teste = [

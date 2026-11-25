@@ -2,9 +2,9 @@ from flask import request, jsonify
 
 from . import api_bp
 from .mensagens import obter_mensagem, obter_numero_emergencia, DISCLAIMER_PADRAO
-from database.db import get_connection
+from database.db import conexao, BancoIndisponivel
 from database.queries import inserir_avaliacao, listar_historico, SYMPTOM_COLUMNS
-from models_ml.predict import prever_risco
+from models_ml.predict import prever_risco, ModeloIndisponivel
 from models_ml.explain import (
     explicar_previsao,
     explicar_fast,
@@ -71,9 +71,19 @@ def avaliar():
         fonte_alerta = "regra_fast"
         fatores_contribuintes = explicar_fast(dados)
     else:
-        resultado_risco, probabilidade = prever_risco(dados)
-        fonte_alerta = "modelo_ml"
-        fatores_contribuintes = explicar_previsao(dados)
+        try:
+            resultado_risco, probabilidade = prever_risco(dados)
+            fonte_alerta = "modelo_ml"
+            fatores_contribuintes = explicar_previsao(dados)
+        except ModeloIndisponivel as e:
+            return (
+                jsonify(
+                    {
+                        "erro": f"Modelo de predição indisponível no momento. Detalhes: {e}"
+                    }
+                ),
+                503,
+            )
 
     narrativa = gerar_narrativa(resultado_risco, fatores_contribuintes, sintomas_extra)
 
@@ -84,11 +94,30 @@ def avaliar():
         "fonte_alerta": fonte_alerta,
     }
 
-    conn = get_connection()
     try:
-        novo_id = inserir_avaliacao(conn, dados_para_gravar)
-    finally:
-        conn.close()
+        with conexao() as conn:
+            novo_id = inserir_avaliacao(conn, dados_para_gravar)
+    except BancoIndisponivel as e:
+        # Triagem foi calculada com sucesso, mas o banco falhou ao gravar.
+        # Retorna 503 com o resultado no payload para o cliente não perder a conduta clínica.
+        return (
+            jsonify(
+                {
+                    "id": None,
+                    "resultado_risco": resultado_risco,
+                    "probabilidade": probabilidade,
+                    "fonte_alerta": fonte_alerta,
+                    "mensagem": obter_mensagem(resultado_risco),
+                    "disclaimer": DISCLAIMER_PADRAO,
+                    "fatores_contribuintes": fatores_contribuintes,
+                    "sintomas_adicionais": sintomas_extra,
+                    "explicacao_narrativa": narrativa,
+                    "emergencia_contacto": obter_numero_emergencia(resultado_risco),
+                    "erro": f"Triagem calculada mas não gravada no banco de dados. Detalhes: {e}",
+                }
+            ),
+            503,
+        )
 
     return (
         jsonify(
@@ -113,11 +142,16 @@ def avaliar():
 def historico():
     limite = request.args.get("limite", default=50, type=int)
 
-    conn = get_connection()
     try:
-        registros = listar_historico(conn, limite=limite)
-    finally:
-        conn.close()
+        with conexao() as conn:
+            registros = listar_historico(conn, limite=limite)
+    except BancoIndisponivel as e:
+        return (
+            jsonify(
+                {"erro": f"Banco de dados indisponível no momento. Detalhes: {e}"}
+            ),
+            503,
+        )
 
     for registro in registros:
         registro["mensagem"] = obter_mensagem(registro["resultado_risco"])
