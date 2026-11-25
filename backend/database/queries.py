@@ -30,6 +30,8 @@ COLUNAS_TABELA = frozenset({
     "pes_trombopatia", "pes_hiv", "pes_vdrl", "pes_dislipidemia",
     "pes_estenose_carotidea", "pes_cardiopatia_isquemica",
     "pes_fibrilacao_atrial", "pes_estenose_renal", "pes_uso_farmacos",
+    "tempo_inicio_tipo", "inicio_em", "ultima_vez_visto_bem_em",
+    "janela_estado", "janela_minutos",
 } | frozenset(SYMPTOM_COLUMNS))
 
 

@@ -39,6 +39,26 @@ def _versao_modelo() -> str | None:
 
 
 def _validar(dados: dict) -> str | None:
+    if "historico" in dados and dados["historico"] is not None and not isinstance(dados["historico"], dict):
+        return "Campo 'historico' inválido."
+
+    historico_dict = dados.get("historico") or {}
+    for campo_texto in ("historico_outros", "farmacos_quais", "drogas_quais"):
+        val_topo = dados.get(campo_texto)
+        if val_topo is not None and not isinstance(val_topo, str):
+            return f"Campo '{campo_texto}' precisa ser texto."
+        val_hist = historico_dict.get(campo_texto)
+        if val_hist is not None and not isinstance(val_hist, str):
+            return f"Campo '{campo_texto}' precisa ser texto."
+
+    for campo_bool in ("anticoagulante", "sangramento_ativo"):
+        if campo_bool in dados and dados[campo_bool] is not None and not isinstance(dados[campo_bool], bool):
+            return f"Campo '{campo_bool}' precisa ser booleano."
+
+    for campo_alarme in ("cefaleia_subita_intensa", "perda_consciencia", "convulsao"):
+        if campo_alarme in dados and dados[campo_alarme] is not None and not isinstance(dados[campo_alarme], bool):
+            return f"Campo '{campo_alarme}' precisa ser booleano."
+
     if dados.get("modo") not in MODOS_VALIDOS:
         return "Campo 'modo' inválido — use 'rapida' ou 'completa'."
 
@@ -124,20 +144,27 @@ def avaliar():
     piso_calculado = piso(pontos, historico)
     resultado = aplicar_piso(resultado, piso_calculado)
 
-    janela = classificar(
-        dados["tempo_inicio"]["tipo"],
-        inicio_iso=dados["tempo_inicio"].get("inicio_iso"),
-        ultima_vez_visto_bem_iso=dados["tempo_inicio"].get("ultima_vez_visto_bem_iso"),
-    )
+    try:
+        janela = classificar(
+            dados["tempo_inicio"]["tipo"],
+            inicio_iso=dados["tempo_inicio"].get("inicio_iso"),
+            ultima_vez_visto_bem_iso=dados["tempo_inicio"].get("ultima_vez_visto_bem_iso"),
+        )
+    except ValueError:
+        return jsonify({"erro": "Campo 'tempo_inicio' com data inválida."}), 400
 
     registro = {
         **dados,
-        "age": dados["age"],
         "resultado_risco": resultado,
         "probabilidade": probabilidade,
         "fonte_alerta": fonte,
         "risco_basal_pontos": pontos,
         "versao_modelo": versao_modelo,
+        "tempo_inicio_tipo": dados["tempo_inicio"]["tipo"],
+        "inicio_em": dados["tempo_inicio"].get("inicio_iso"),
+        "ultima_vez_visto_bem_em": dados["tempo_inicio"].get("ultima_vez_visto_bem_iso"),
+        "janela_estado": janela["estado"],
+        "janela_minutos": janela["minutos_desde_inicio"],
     }
 
     try:

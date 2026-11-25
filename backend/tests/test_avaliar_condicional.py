@@ -193,3 +193,63 @@ def test_insert_recebe_as_colunas_novas(client):
         assert "alcool" in sql_executado
         assert "tabagismo" in sql_executado
 
+
+
+def test_historico_enviado_como_string_devolve_400(client):
+    payload = _payload_completo(historico="texto_invalido")
+    res = client.post("/api/avaliar", json=payload)
+    assert res.status_code == 400
+    assert "historico" in res.get_json()["erro"].lower()
+
+
+def test_inicio_iso_invalido_devolve_400(client):
+    payload = _payload_rapido(
+        cefaleia_subita_intensa=True,
+        tempo_inicio={"tipo": "exato", "inicio_iso": "2026-13-45"},
+    )
+    res = client.post("/api/avaliar", json=payload)
+    assert res.status_code == 400
+    assert "data inválida" in res.get_json()["erro"].lower()
+
+
+def test_anticoagulante_string_sim_devolve_400(client):
+    payload = _payload_rapido(
+        cefaleia_subita_intensa=True,
+        anticoagulante="sim",
+    )
+    res = client.post("/api/avaliar", json=payload)
+    assert res.status_code == 400
+    assert "anticoagulante" in res.get_json()["erro"].lower()
+
+
+def test_insert_recebe_janela_estado_e_janela_minutos_coerentes(client):
+    from datetime import datetime, timedelta, timezone
+
+    uma_hora_atras = (datetime.now(timezone.utc) - timedelta(minutes=60)).isoformat()
+    payload = _payload_rapido(
+        cefaleia_subita_intensa=True,
+        tempo_inicio={"tipo": "exato", "inicio_iso": uma_hora_atras},
+    )
+
+    mock_conn = MagicMock()
+    mock_cursor = MagicMock()
+    mock_cursor.fetchone.return_value = {"id": 777}
+    mock_conn.cursor.return_value.__enter__.return_value = mock_cursor
+
+    mock_conn_cm = MagicMock()
+    mock_conn_cm.__enter__.return_value = mock_conn
+    mock_conn_cm.__exit__.return_value = None
+
+    with patch("api.routes.conexao", return_value=mock_conn_cm):
+        res = client.post("/api/avaliar", json=payload)
+        assert res.status_code == 201
+        data = res.get_json()
+        assert data["janela_terapeutica"]["estado"] == "critico"
+
+        sql_executado, valores = mock_cursor.execute.call_args[0]
+        assert "tempo_inicio_tipo" in sql_executado
+        assert "inicio_em" in sql_executado
+        assert "janela_estado" in sql_executado
+        assert "janela_minutos" in sql_executado
+        assert "critico" in valores
+        assert 60 in valores
