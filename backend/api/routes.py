@@ -1,4 +1,5 @@
 import hashlib
+import uuid
 from flask import request, jsonify
 
 from . import api_bp
@@ -10,6 +11,7 @@ from models_ml.explain import (
     explicar_previsao,
     explicar_fast,
     sintomas_secundarios,
+    gerar_narrativa,
 )
 from triagem.janela_terapeutica import classificar, TIPOS_VALIDOS
 from triagem.sinais_alarme import alarme_positivo, explicar_alarme
@@ -38,7 +40,20 @@ def _versao_modelo() -> str | None:
     return _VERSAO_MODELO_CACHE
 
 
+def _validar_uuid_v4(valor) -> bool:
+    if not isinstance(valor, str):
+        return False
+    try:
+        u = uuid.UUID(valor)
+    except ValueError:
+        return False
+    return u.version == 4
+
+
 def _validar(dados: dict) -> str | None:
+    if not _validar_uuid_v4(dados.get("device_id")):
+        return "Campo 'device_id' ausente ou inválido."
+
     if "historico" in dados and dados["historico"] is not None and not isinstance(dados["historico"], dict):
         return "Campo 'historico' inválido."
 
@@ -155,6 +170,7 @@ def avaliar():
 
     registro = {
         **dados,
+        "device_id": dados["device_id"],
         "resultado_risco": resultado,
         "probabilidade": probabilidade,
         "fonte_alerta": fonte,
@@ -173,6 +189,9 @@ def avaliar():
     except BancoIndisponivel:
         novo_id = None
 
+    sintomas_extra = sintomas_secundarios(dados.get("sintomas") or {})
+    narrativa = gerar_narrativa(resultado, fatores, sintomas_extra)
+
     corpo = {
         "id": novo_id,
         "resultado_risco": resultado,
@@ -181,8 +200,8 @@ def avaliar():
         "mensagem": obter_mensagem(resultado),
         "disclaimer": DISCLAIMER_PADRAO,
         "fatores_contribuintes": fatores,
-        "sintomas_adicionais": sintomas_secundarios(dados.get("sintomas") or {}),
-        "explicacao_narrativa": None,
+        "sintomas_adicionais": sintomas_extra,
+        "explicacao_narrativa": narrativa,
         "emergencia_contacto": obter_numero_emergencia(resultado),
         "janela_terapeutica": janela,
         "risco_basal": {
@@ -203,11 +222,19 @@ def avaliar():
 
 @api_bp.route("/historico", methods=["GET"])
 def historico():
+    device_id = request.args.get("device_id")
+    if not _validar_uuid_v4(device_id):
+        return jsonify({"erro": "Campo 'device_id' ausente ou inválido."}), 400
+
     limite = request.args.get("limite", default=50, type=int)
+    if limite is None or limite < 1:
+        limite = 50
+    elif limite > 200:
+        limite = 200
 
     try:
         with conexao() as conn:
-            registros = listar_historico(conn, limite=limite)
+            registros = listar_historico(conn, device_id=device_id, limite=limite)
     except BancoIndisponivel as e:
         return (
             jsonify(

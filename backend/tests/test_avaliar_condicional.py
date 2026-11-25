@@ -19,6 +19,7 @@ def _sintomas_falsos():
 
 def _payload_rapido(**overrides):
     base = {
+        "device_id": "11111111-1111-4111-8111-111111111111",
         "modo": "rapida",
         "befast": {
             "equilibrio_alterado": False,
@@ -253,3 +254,109 @@ def test_insert_recebe_janela_estado_e_janela_minutos_coerentes(client):
         assert "janela_minutos" in sql_executado
         assert "critico" in valores
         assert 60 in valores
+
+
+def test_device_id_ausente_em_avaliar_devolve_400(client):
+    payload = _payload_rapido(cefaleia_subita_intensa=True)
+    del payload["device_id"]
+    res = client.post("/api/avaliar", json=payload)
+    assert res.status_code == 400
+    assert "device_id" in res.get_json()["erro"]
+
+
+def test_device_id_formato_invalido_em_avaliar_devolve_400(client):
+    payload = _payload_rapido(
+        cefaleia_subita_intensa=True,
+        device_id="nao-e-um-uuid",
+    )
+    res = client.post("/api/avaliar", json=payload)
+    assert res.status_code == 400
+    assert "device_id" in res.get_json()["erro"]
+
+
+def test_device_id_repassado_ao_insert(client):
+    uid = "22222222-2222-4222-8222-222222222222"
+    payload = _payload_rapido(cefaleia_subita_intensa=True, device_id=uid)
+
+    mock_conn = MagicMock()
+    mock_cursor = MagicMock()
+    mock_cursor.fetchone.return_value = {"id": 888}
+    mock_conn.cursor.return_value.__enter__.return_value = mock_cursor
+
+    mock_conn_cm = MagicMock()
+    mock_conn_cm.__enter__.return_value = mock_conn
+    mock_conn_cm.__exit__.return_value = None
+
+    with patch("api.routes.conexao", return_value=mock_conn_cm):
+        res = client.post("/api/avaliar", json=payload)
+        assert res.status_code == 201
+        sql_executado, valores = mock_cursor.execute.call_args[0]
+        assert "device_id" in sql_executado
+        assert uid in valores
+
+
+def test_historico_sem_device_id_devolve_400(client):
+    res = client.get("/api/historico")
+    assert res.status_code == 400
+    assert "device_id" in res.get_json()["erro"]
+
+
+def test_historico_com_device_id_valido_devolve_200_e_repassa_filtro(client):
+    uid = "33333333-3333-4333-8333-333333333333"
+
+    mock_conn_cm = MagicMock()
+    mock_conn = MagicMock()
+    mock_conn_cm.__enter__.return_value = mock_conn
+    mock_conn_cm.__exit__.return_value = None
+
+    with patch("api.routes.conexao", return_value=mock_conn_cm), patch(
+        "api.routes.listar_historico",
+        return_value=[{"id": 1, "resultado_risco": "baixo"}],
+    ) as mock_listar:
+        res = client.get(f"/api/historico?device_id={uid}")
+        assert res.status_code == 200
+        mock_listar.assert_called_once_with(mock_conn, device_id=uid, limite=50)
+
+
+def test_befast_positivo_tem_explicacao_narrativa_nao_vazia(client):
+    payload = _payload_rapido(
+        befast={
+            "equilibrio_alterado": False,
+            "visao_alterada": False,
+            "face_caida": True,
+            "braco_fraco": False,
+            "fala_alterada": False,
+        }
+    )
+
+    mock_conn_cm = MagicMock()
+    mock_conn = MagicMock()
+    mock_conn_cm.__enter__.return_value = mock_conn
+    mock_conn_cm.__exit__.return_value = None
+
+    with patch("api.routes.conexao", return_value=mock_conn_cm), patch(
+        "api.routes.inserir_avaliacao", return_value=42
+    ):
+        res = client.post("/api/avaliar", json=payload)
+
+    assert res.status_code == 201
+    corpo = res.get_json()
+    narrativa = corpo.get("explicacao_narrativa")
+    assert isinstance(narrativa, str), f"Esperado str, obtido: {type(narrativa)}"
+    assert len(narrativa) > 0, "explicacao_narrativa não deve ser vazia"
+
+
+def test_historico_limite_acima_de_200_e_truncado_para_200(client):
+    uid = "33333333-3333-4333-8333-333333333333"
+
+    mock_conn_cm = MagicMock()
+    mock_conn = MagicMock()
+    mock_conn_cm.__enter__.return_value = mock_conn
+    mock_conn_cm.__exit__.return_value = None
+
+    with patch("api.routes.conexao", return_value=mock_conn_cm), patch(
+        "api.routes.listar_historico", return_value=[]
+    ) as mock_listar:
+        res = client.get(f"/api/historico?device_id={uid}&limite=999")
+        assert res.status_code == 200
+        mock_listar.assert_called_once_with(mock_conn, device_id=uid, limite=200)

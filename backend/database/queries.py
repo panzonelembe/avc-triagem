@@ -31,7 +31,7 @@ COLUNAS_TABELA = frozenset({
     "pes_estenose_carotidea", "pes_cardiopatia_isquemica",
     "pes_fibrilacao_atrial", "pes_estenose_renal", "pes_uso_farmacos",
     "tempo_inicio_tipo", "inicio_em", "ultima_vez_visto_bem_em",
-    "janela_estado", "janela_minutos",
+    "janela_estado", "janela_minutos", "device_id",
 } | frozenset(SYMPTOM_COLUMNS))
 
 
@@ -66,15 +66,19 @@ def inserir_avaliacao(conn, dados: dict) -> int:
     return novo_id
 
 
-def listar_historico(conn, limite: int = 50) -> list[dict]:
+def listar_historico(conn, device_id: str, limite: int = 50) -> list[dict]:
     sql = """
         SELECT id, face_caida, braco_fraco, fala_alterada, equilibrio_alterado,
                visao_alterada, tempo_inicio_sintomas, sexo, age,
-               resultado_risco, probabilidade, fonte_alerta, created_at
+               resultado_risco, probabilidade, fonte_alerta, created_at,
+               tempo_inicio_tipo, janela_estado, risco_basal_pontos,
+               anticoagulante, sangramento_ativo, cefaleia_subita_intensa,
+               perda_consciencia, convulsao
         FROM avaliacoes
+        WHERE device_id = %s
         ORDER BY created_at DESC
         LIMIT %s
     """
     with conn.cursor() as cur:
-        cur.execute(sql, (limite,))
+        cur.execute(sql, (device_id, limite))
         return cur.fetchall()

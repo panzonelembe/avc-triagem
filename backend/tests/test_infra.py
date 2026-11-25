@@ -28,6 +28,7 @@ def client():
 @pytest.fixture
 def payload_base():
     return {
+        "device_id": "11111111-1111-4111-8111-111111111111",
         "modo": "completa",
         "befast": {
             "face_caida": False,
@@ -252,7 +253,7 @@ def test_api_historico_com_falha_de_banco_devolve_503(client):
         "api.routes.conexao",
         side_effect=BancoIndisponivel("Conexão recusada"),
     ):
-        res = client.get("/api/historico")
+        res = client.get("/api/historico?device_id=11111111-1111-4111-8111-111111111111")
         assert res.status_code == 503
         data = res.get_json()
         assert "Banco de dados indisponível" in data["erro"]
