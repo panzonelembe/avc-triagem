@@ -16,48 +16,49 @@ SYMPTOM_COLUMNS = [
     "anxiety_feeling_of_doom",
 ]
 
+COLUNAS_TABELA = frozenset({
+    "face_caida", "braco_fraco", "fala_alterada", "equilibrio_alterado",
+    "visao_alterada", "tempo_inicio_sintomas", "sexo", "age",
+    "resultado_risco", "probabilidade", "fonte_alerta", "versao_modelo",
+    "risco_basal_pontos", "anticoagulante", "sangramento_ativo",
+    "cefaleia_subita_intensa", "perda_consciencia", "convulsao",
+    "historico_outros", "farmacos_quais", "drogas_quais", "alcool",
+    "tabagismo", "sedentarismo", "excesso_sal", "drogas", "estresse",
+    "fam_avc_ait", "fam_hta", "fam_dm", "fam_anemia_falciforme",
+    "fam_trombopatia", "fam_malformacao_vascular",
+    "pes_avc_ait", "pes_hta", "pes_dm", "pes_anemia_falciforme",
+    "pes_trombopatia", "pes_hiv", "pes_vdrl", "pes_dislipidemia",
+    "pes_estenose_carotidea", "pes_cardiopatia_isquemica",
+    "pes_fibrilacao_atrial", "pes_estenose_renal", "pes_uso_farmacos",
+} | frozenset(SYMPTOM_COLUMNS))
+
+
+def _achatar(dados: dict) -> dict:
+    plano = {}
+    for chave, valor in dados.items():
+        if isinstance(valor, dict):
+            plano.update(valor)
+        else:
+            plano[chave] = valor
+    return plano
+
 
 def inserir_avaliacao(conn, dados: dict) -> int:
-    colunas_sintomas = ", ".join(SYMPTOM_COLUMNS)
-    placeholders_sintomas = ", ".join(["%s"] * len(SYMPTOM_COLUMNS))
-    valores_sintomas = [dados[col] for col in SYMPTOM_COLUMNS]
+    registro = {
+        k: v for k, v in _achatar(dados).items() if k in COLUNAS_TABELA
+    }
+    if not registro:
+        raise ValueError("nenhuma coluna reconhecida no payload")
 
-    sql = f"""
-        INSERT INTO avaliacoes (
-            face_caida, braco_fraco, fala_alterada, equilibrio_alterado,
-            visao_alterada, tempo_inicio_sintomas, sexo,
-            {colunas_sintomas},
-            age, resultado_risco, probabilidade, fonte_alerta
-        )
-        VALUES (
-            %s, %s, %s, %s, %s, %s, %s,
-            {placeholders_sintomas},
-            %s, %s, %s, %s
-        )
-        RETURNING id
-    """
-
-    valores = (
-        [
-            dados["face_caida"],
-            dados["braco_fraco"],
-            dados["fala_alterada"],
-            dados["equilibrio_alterado"],
-            dados["visao_alterada"],
-            dados.get("tempo_inicio_sintomas"),
-            dados.get("sexo"),
-        ]
-        + valores_sintomas
-        + [
-            dados["age"],
-            dados["resultado_risco"],
-            dados.get("probabilidade"),
-            dados["fonte_alerta"],
-        ]
+    colunas = list(registro)
+    placeholders = ", ".join(["%s"] * len(colunas))
+    sql = (
+        f"INSERT INTO avaliacoes ({', '.join(colunas)}) "
+        f"VALUES ({placeholders}) RETURNING id"
     )
 
     with conn.cursor() as cur:
-        cur.execute(sql, valores)
+        cur.execute(sql, [registro[c] for c in colunas])
         novo_id = cur.fetchone()["id"]
     conn.commit()
     return novo_id

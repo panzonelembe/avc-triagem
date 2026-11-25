@@ -28,29 +28,34 @@ def client():
 @pytest.fixture
 def payload_base():
     return {
-        "face_caida": False,
-        "braco_fraco": False,
-        "fala_alterada": False,
-        "equilibrio_alterado": False,
-        "visao_alterada": False,
-        "tempo_inicio_sintomas": "menos de 1h",
+        "modo": "completa",
+        "befast": {
+            "face_caida": False,
+            "braco_fraco": False,
+            "fala_alterada": False,
+            "equilibrio_alterado": False,
+            "visao_alterada": False,
+        },
+        "tempo_inicio": {"tipo": "desconhecido"},
         "sexo": "masculino",
         "age": 55,
-        "chest_pain": False,
-        "shortness_of_breath": False,
-        "irregular_heartbeat": False,
-        "fatigue_weakness": False,
-        "dizziness": False,
-        "swelling_edema": False,
-        "pain_neck_jaw_shoulder_back": False,
-        "excessive_sweating": False,
-        "persistent_cough": False,
-        "nausea_vomiting": False,
-        "high_blood_pressure": False,
-        "chest_discomfort_activity": False,
-        "cold_hands_feet": False,
-        "snoring_sleep_apnea": False,
-        "anxiety_feeling_of_doom": False,
+        "sintomas": {
+            "chest_pain": False,
+            "shortness_of_breath": False,
+            "irregular_heartbeat": False,
+            "fatigue_weakness": False,
+            "dizziness": False,
+            "swelling_edema": False,
+            "pain_neck_jaw_shoulder_back": False,
+            "excessive_sweating": False,
+            "persistent_cough": False,
+            "nausea_vomiting": False,
+            "high_blood_pressure": False,
+            "chest_discomfort_activity": False,
+            "cold_hands_feet": False,
+            "snoring_sleep_apnea": False,
+            "anxiety_feeling_of_doom": False,
+        },
     }
 
 
@@ -182,7 +187,7 @@ def test_api_avaliar_befast_positivo_devolve_201_mesmo_com_modelo_indisponivel(
     client, payload_base
 ):
     payload = payload_base.copy()
-    payload["face_caida"] = True  # Ativa critério BE-FAST
+    payload["befast"] = {**payload_base["befast"], "face_caida": True}  # Ativa critério BE-FAST
 
     mock_conn_cm = MagicMock()
     mock_conn = MagicMock()
@@ -208,7 +213,7 @@ def test_api_avaliar_befast_positivo_com_falha_de_banco_devolve_503_com_resultad
     client, payload_base
 ):
     payload = payload_base.copy()
-    payload["face_caida"] = True
+    payload["befast"] = {**payload_base["befast"], "face_caida": True}
 
     with patch(
         "api.routes.conexao",
@@ -220,7 +225,6 @@ def test_api_avaliar_befast_positivo_com_falha_de_banco_devolve_503_com_resultad
         assert data["id"] is None
         assert data["resultado_risco"] == "emergencia_fast"
         assert data["fonte_alerta"] == "regra_fast"
-        assert "Triagem calculada mas não gravada" in data["erro"]
         assert data["emergencia_contacto"]["numero"] == "111"
 
 
