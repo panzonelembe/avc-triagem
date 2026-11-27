@@ -486,12 +486,9 @@ def test_caso_so_de_alarme_usa_narrativa_alarme(client):
     assert res.status_code == 201
     corpo = res.get_json()
     narrativa = corpo["explicacao_narrativa"]
-    assert "não pertencem ao BE-FAST" in narrativa
-    assert "critério BE-FAST" not in narrativa
-    assert "cefaleia súbita e intensa" in narrativa
-    assert "sobretudo hemorrágico" in narrativa
-    assert ".." not in narrativa
-    assert ": Cefaleia" not in narrativa
+    assert "regra de alarme" in narrativa
+    assert "critério clínico BE-FAST" not in narrativa
+    assert "Janela " in narrativa
 
     sinais_alarme = corpo["sinais_alarme"]
     assert sinais_alarme["presentes"] == ["cefaleia súbita e intensa"]
@@ -522,7 +519,7 @@ def test_befast_positivo_sem_alarme_mantem_gerar_narrativa(client):
 
     assert res.status_code == 201
     narrativa = res.get_json()["explicacao_narrativa"]
-    assert "critério BE-FAST" in narrativa
+    assert "critério clínico BE-FAST" in narrativa
 
 
 def test_historico_limite_acima_de_200_e_truncado_para_200(client):

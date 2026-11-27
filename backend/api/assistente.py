@@ -13,6 +13,7 @@ exposta no frontend/browser.
 import logging
 import os
 import time
+import uuid
 
 from flask import request, jsonify
 from google import genai
@@ -20,6 +21,7 @@ from google.genai import types
 from google.genai import errors as genai_errors
 
 from . import api_bp
+from .limite import permitir
 
 logger = logging.getLogger(__name__)
 
@@ -78,11 +80,37 @@ detalhe.
 """
 
 
+def _validar_uuid(valor) -> bool:
+    if not isinstance(valor, str):
+        return False
+    try:
+        uuid.UUID(valor)
+    except ValueError:
+        return False
+    return True
+
+
+def _chave_limite(dados: dict) -> str:
+    device_id = dados.get("device_id")
+    if device_id:
+        return device_id
+    xff = request.headers.get("X-Forwarded-For")
+    if xff:
+        primeiro = xff.split(",")[0].strip()
+        if primeiro:
+            return primeiro
+    return request.remote_addr or "?"
+
+
 @api_bp.route("/assistente", methods=["POST"])
 def assistente():
     dados = request.get_json(silent=True)
     if dados is None:
         return jsonify({"erro": "JSON inválido ou ausente"}), 400
+
+    device_id = dados.get("device_id")
+    if device_id is not None and not _validar_uuid(device_id):
+        return jsonify({"erro": "Campo 'device_id' inválido."}), 400
 
     pergunta = (dados.get("pergunta") or "").strip()
     if not pergunta:
@@ -90,6 +118,10 @@ def assistente():
 
     if len(pergunta) > 500:
         return jsonify({"erro": "Pergunta demasiado longa (máx. 500 caracteres)"}), 400
+
+    ok, motivo = permitir(_chave_limite(dados))
+    if not ok:
+        return jsonify({"erro": motivo}), 429
 
     texto = None
     ultimo_erro = None

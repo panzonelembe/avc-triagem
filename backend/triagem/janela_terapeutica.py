@@ -23,6 +23,28 @@ LIMIAR_TROMBOLISE_MIN = 270     # 4,5 h
 LIMIAR_TROMBECTOMIA_MIN = 360   # 6 h
 LIMIAR_ESTENDIDO_MIN = 1440     # 24 h
 
+MARCOS_MIN = (
+    (270, "4h30 — limite da trombólise venosa"),
+    (360, "6h — limite clássico da trombectomia"),
+    (480, "8h — limite de protocolos antigos de trombectomia"),
+    (1440, "24h — limite da janela estendida, só com imagem de perfusão"),
+)
+
+
+def marcos(minutos: int | None) -> dict:
+    """Marcos já cruzados e o próximo marco. minutos None => todos pendentes."""
+    cruzados, proximo = [], None
+    for limite, rotulo in MARCOS_MIN:
+        if minutos is not None and minutos >= limite:
+            cruzados.append({"minuto": limite, "rotulo": rotulo})
+        elif proximo is None:
+            proximo = {
+                "minuto": limite,
+                "rotulo": rotulo,
+                "faltam": None if minutos is None else limite - minutos,
+            }
+    return {"cruzados": cruzados, "proximo": proximo}
+
 TIPO_EXATO = "exato"
 TIPO_ACORDOU_ASSIM = "acordou_assim"
 TIPO_DESCONHECIDO = "desconhecido"
@@ -87,6 +109,7 @@ def _resultado(estado, minutos, base, prioridade, aviso=None) -> dict:
         ),
         "mensagem": MENSAGENS[estado],
         "aviso": aviso,
+        "marcos": marcos(minutos),
     }
 
 

@@ -11,7 +11,7 @@ from models_ml.explain import (
     explicar_previsao,
     explicar_fast,
     sintomas_secundarios,
-    gerar_narrativa,
+    contribuicoes_com_direcao,
 )
 from triagem.janela_terapeutica import classificar, TIPOS_VALIDOS
 from triagem.sinais_alarme import alarme_positivo, explicar_alarme, nota_hemorragica
@@ -21,8 +21,8 @@ from triagem.conduta import (
     montar_tags,
     aviso_terapeutico,
     ajustar_mensagem,
-    narrativa_alarme,
 )
+from triagem.narrativa import narrativa
 
 CAMPOS_BEFAST = (
     "equilibrio_alterado", "visao_alterada", "face_caida",
@@ -150,6 +150,7 @@ def avaliar():
     befast_positivo = any(befast[c] for c in CAMPOS_BEFAST)
 
     entrada_modelo = None
+    direcoes = None
     if alarme or befast_positivo:
         resultado = "emergencia_fast"
         probabilidade = None
@@ -172,6 +173,7 @@ def avaliar():
             return jsonify({"erro": "Modelo de predição indisponível no momento."}), 503
         fonte = "modelo_ml"
         fatores = explicar_previsao(entrada_modelo)
+        direcoes = contribuicoes_com_direcao(entrada_modelo)
         versao_modelo = _versao_modelo()
 
     pontos, fatores_basal = pontuar(historico)
@@ -211,10 +213,16 @@ def avaliar():
         novo_id = None
 
     sintomas_extra = sintomas_secundarios(dados.get("sintomas") or {})
-    if fonte == "regra_alarme":
-        narrativa = narrativa_alarme(fatores)
-    else:
-        narrativa = gerar_narrativa(resultado, fatores, sintomas_extra)
+    narrativa_texto = narrativa(
+        fonte,
+        resultado,
+        fatores,
+        direcoes,
+        probabilidade,
+        janela,
+        fatores_basal,
+        pontos,
+    )
 
     corpo = {
         "id": novo_id,
@@ -225,7 +233,7 @@ def avaliar():
         "disclaimer": DISCLAIMER_PADRAO,
         "fatores_contribuintes": fatores,
         "sintomas_adicionais": sintomas_extra,
-        "explicacao_narrativa": narrativa,
+        "explicacao_narrativa": narrativa_texto,
         "emergencia_contacto": obter_numero_emergencia(resultado),
         "janela_terapeutica": janela,
         "risco_basal": {

@@ -66,9 +66,7 @@ def _sintomas_secundarios_presentes(dados: dict) -> list[str]:
     return presentes
 
 
-def explicar_previsao(dados: dict, top_n: int = 3) -> list[str]:
-    """Top factores (SHAP) que mais empurraram para risco mais alto - usado
-    quando a decisão vem do modelo de ML (BE-FAST negativo)."""
+def _shap_contribuicoes(dados: dict) -> list[tuple[str, float]]:
     bundle, explainer = _carregar()
     feature_columns = bundle["feature_columns"]
     preprocessor = bundle["preprocessor"]
@@ -80,11 +78,26 @@ def explicar_previsao(dados: dict, top_n: int = 3) -> list[str]:
     valores = shap_values[0]
 
     colunas_transformadas = ["age"] + [c for c in feature_columns if c != "age"]
-    contribuicoes = list(zip(colunas_transformadas, valores))
+    return list(zip(colunas_transformadas, valores))
+
+
+def explicar_previsao(dados: dict, top_n: int = 3) -> list[str]:
+    """Top factores (SHAP) que mais empurraram para risco mais alto - usado
+    quando a decisão vem do modelo de ML (BE-FAST negativo)."""
+    contribuicoes = _shap_contribuicoes(dados)
     positivas = [c for c in contribuicoes if c[1] > 0]
     positivas.sort(key=lambda x: abs(x[1]), reverse=True)
 
     return [FEATURE_LABELS.get(nome, nome) for nome, _ in positivas[:top_n]]
+
+
+def contribuicoes_com_direcao(dados: dict) -> dict[str, str]:
+    """Mapeia cada rótulo de feature para 'acima' ou 'abaixo' conforme o sinal SHAP."""
+    contribuicoes = _shap_contribuicoes(dados)
+    return {
+        FEATURE_LABELS.get(nome, nome): ("acima" if float(val) > 0 else "abaixo")
+        for nome, val in contribuicoes
+    }
 
 
 def explicar_fast(dados: dict) -> list[str]:
