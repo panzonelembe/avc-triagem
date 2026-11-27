@@ -15,7 +15,7 @@ fonte oficial verificada.
 
 MENSAGENS_RISCO = {
     "emergencia_fast": (
-        "Sinais compatíveis com AVC detectados (critério FAST positivo). "
+        "Sinais compatíveis com AVC detectados (critério BE-FAST positivo). "
         "Procure atendimento médico de EMERGÊNCIA imediatamente — ligue para "
         "os serviços de emergência ou dirija-se à unidade hospitalar mais "
         "próxima. Cada minuto conta."

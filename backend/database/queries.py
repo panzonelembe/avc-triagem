@@ -70,8 +70,11 @@ def listar_historico(conn, device_id: str, limite: int = 50) -> list[dict]:
     sql = """
         SELECT id, face_caida, braco_fraco, fala_alterada, equilibrio_alterado,
                visao_alterada, tempo_inicio_sintomas, sexo, age,
-               resultado_risco, probabilidade, fonte_alerta, created_at,
-               tempo_inicio_tipo, janela_estado, risco_basal_pontos,
+               resultado_risco, probabilidade, fonte_alerta,
+               to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SSOF') AS created_at,
+               tempo_inicio_tipo, janela_estado, janela_minutos,
+               NULLIF(to_char(inicio_em, 'YYYY-MM-DD"T"HH24:MI:SSOF'), '') AS inicio_em,
+               risco_basal_pontos,
                anticoagulante, sangramento_ativo, cefaleia_subita_intensa,
                perda_consciencia, convulsao
         FROM avaliacoes

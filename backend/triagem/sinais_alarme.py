@@ -34,8 +34,11 @@ def alarme_positivo(dados: dict) -> bool:
 
 
 def explicar_alarme(dados: dict) -> list[str]:
-    presentes = [ROTULOS[c] for c in CAMPOS_ALARME if dados.get(c) is True]
-    if "cefaleia súbita e intensa" in presentes:
-        presentes.append(NOTA_HEMORRAGICA)
-    return presentes
+    return [ROTULOS[c] for c in CAMPOS_ALARME if dados.get(c) is True]
+
+
+def nota_hemorragica(dados: dict) -> str | None:
+    if dados.get("cefaleia_subita_intensa") is True:
+        return NOTA_HEMORRAGICA
+    return None
 

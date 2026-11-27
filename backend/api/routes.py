@@ -14,14 +14,21 @@ from models_ml.explain import (
     gerar_narrativa,
 )
 from triagem.janela_terapeutica import classificar, TIPOS_VALIDOS
-from triagem.sinais_alarme import alarme_positivo, explicar_alarme
+from triagem.sinais_alarme import alarme_positivo, explicar_alarme, nota_hemorragica
 from triagem.historico import pontuar, piso
-from triagem.conduta import aplicar_piso, montar_tags, aviso_terapeutico
+from triagem.conduta import (
+    aplicar_piso,
+    montar_tags,
+    aviso_terapeutico,
+    ajustar_mensagem,
+    narrativa_alarme,
+)
 
 CAMPOS_BEFAST = (
     "equilibrio_alterado", "visao_alterada", "face_caida",
     "braco_fraco", "fala_alterada",
 )
+SINTOMAS_OBRIGATORIOS = tuple(c for c in SYMPTOM_COLUMNS if c != "high_blood_pressure")
 SEXOS_VALIDOS = {"masculino", "feminino", "prefiro_nao_dizer"}
 ALCOOL_VALIDO = {"baixo", "medio", "alto"}
 MODOS_VALIDOS = {"rapida", "completa"}
@@ -111,12 +118,14 @@ def _validar(dados: dict) -> str | None:
         sintomas = dados.get("sintomas")
         if not isinstance(sintomas, dict):
             return "Campo 'sintomas' ausente ou inválido."
-        faltando = [c for c in SYMPTOM_COLUMNS if c not in sintomas]
+        faltando = [c for c in SINTOMAS_OBRIGATORIOS if c not in sintomas]
         if faltando:
             return f"Sintomas em falta: {', '.join(faltando)}"
-        for campo in SYMPTOM_COLUMNS:
+        for campo in SINTOMAS_OBRIGATORIOS:
             if not isinstance(sintomas[campo], bool):
                 return f"Sintoma '{campo}' precisa ser booleano."
+        if "high_blood_pressure" in sintomas and not isinstance(sintomas["high_blood_pressure"], bool):
+            return "Sintoma 'high_blood_pressure' precisa ser booleano."
 
     return None
 
@@ -140,6 +149,7 @@ def avaliar():
     alarme = alarme_positivo(dados)
     befast_positivo = any(befast[c] for c in CAMPOS_BEFAST)
 
+    entrada_modelo = None
     if alarme or befast_positivo:
         resultado = "emergencia_fast"
         probabilidade = None
@@ -147,12 +157,21 @@ def avaliar():
         fatores = explicar_alarme(dados) if alarme else explicar_fast(befast)
         versao_modelo = None
     else:
+        entrada_modelo = {
+            **dados["sintomas"],
+            "age": dados["age"],
+            "high_blood_pressure": (
+                historico["pes_hta"]
+                if "pes_hta" in historico
+                else dados["sintomas"].get("high_blood_pressure", False)
+            ),
+        }
         try:
-            resultado, probabilidade = prever_risco({**dados["sintomas"], "age": dados["age"]})
+            resultado, probabilidade = prever_risco(entrada_modelo)
         except ModeloIndisponivel:
             return jsonify({"erro": "Modelo de predição indisponível no momento."}), 503
         fonte = "modelo_ml"
-        fatores = explicar_previsao({**dados["sintomas"], "age": dados["age"]})
+        fatores = explicar_previsao(entrada_modelo)
         versao_modelo = _versao_modelo()
 
     pontos, fatores_basal = pontuar(historico)
@@ -182,6 +201,8 @@ def avaliar():
         "janela_estado": janela["estado"],
         "janela_minutos": janela["minutos_desde_inicio"],
     }
+    if entrada_modelo is not None:
+        registro["high_blood_pressure"] = entrada_modelo["high_blood_pressure"]
 
     try:
         with conexao() as conn:
@@ -190,14 +211,17 @@ def avaliar():
         novo_id = None
 
     sintomas_extra = sintomas_secundarios(dados.get("sintomas") or {})
-    narrativa = gerar_narrativa(resultado, fatores, sintomas_extra)
+    if fonte == "regra_alarme":
+        narrativa = narrativa_alarme(fatores)
+    else:
+        narrativa = gerar_narrativa(resultado, fatores, sintomas_extra)
 
     corpo = {
         "id": novo_id,
         "resultado_risco": resultado,
         "probabilidade": probabilidade,
         "fonte_alerta": fonte,
-        "mensagem": obter_mensagem(resultado),
+        "mensagem": ajustar_mensagem(obter_mensagem(resultado), janela["estado"]),
         "disclaimer": DISCLAIMER_PADRAO,
         "fatores_contribuintes": fatores,
         "sintomas_adicionais": sintomas_extra,
@@ -212,8 +236,9 @@ def avaliar():
         "sinais_alarme": {
             "positivo": alarme,
             "presentes": explicar_alarme(dados) if alarme else [],
+            "nota": nota_hemorragica(dados),
         },
-        "tags": montar_tags(alarme, anticoagulante, sangramento_ativo),
+        "tags": montar_tags(alarme, anticoagulante, sangramento_ativo, janela["estado"]),
         "aviso_terapeutico": aviso_terapeutico(anticoagulante, sangramento_ativo),
     }
 

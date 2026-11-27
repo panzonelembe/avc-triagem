@@ -346,6 +346,185 @@ def test_befast_positivo_tem_explicacao_narrativa_nao_vazia(client):
     assert len(narrativa) > 0, "explicacao_narrativa não deve ser vazia"
 
 
+def test_befast_positivo_fora_da_janela_devolve_tag_e_mensagem_ajustada(client):
+    from datetime import datetime, timedelta, timezone
+
+    inicio_antigo = (datetime.now(timezone.utc) - timedelta(hours=30)).isoformat()
+    payload = _payload_rapido(
+        befast={
+            "equilibrio_alterado": False,
+            "visao_alterada": False,
+            "face_caida": True,
+            "braco_fraco": False,
+            "fala_alterada": False,
+        },
+        tempo_inicio={"tipo": "exato", "inicio_iso": inicio_antigo},
+    )
+
+    mock_conn_cm = MagicMock()
+    mock_conn = MagicMock()
+    mock_conn_cm.__enter__.return_value = mock_conn
+    mock_conn_cm.__exit__.return_value = None
+
+    with patch("api.routes.conexao", return_value=mock_conn_cm), patch(
+        "api.routes.inserir_avaliacao", return_value=77
+    ):
+        res = client.post("/api/avaliar", json=payload)
+
+    assert res.status_code == 201
+    corpo = res.get_json()
+    assert corpo["janela_terapeutica"]["estado"] == "suporte"
+    assert "fora_da_janela" in corpo["tags"]
+    assert "Cada minuto conta" not in corpo["mensagem"]
+    assert "critério BE-FAST positivo" in corpo["mensagem"]
+    assert "janela de reperfusão fechou" in corpo["mensagem"]
+
+
+def test_historico_devolve_created_at_iso8601_e_sql_formata_colunas(client):
+    import re
+    from database.queries import listar_historico
+
+    uid = "33333333-3333-4333-8333-333333333333"
+    mock_conn = MagicMock()
+    mock_cur = MagicMock()
+    mock_conn.cursor.return_value.__enter__.return_value = mock_cur
+    mock_cur.fetchall.return_value = [
+        {
+            "id": 1,
+            "resultado_risco": "baixo",
+            "created_at": "2026-11-27T01:40:00+00:00",
+            "janela_minutos": None,
+            "inicio_em": None,
+        }
+    ]
+
+    mock_conn_cm = MagicMock()
+    mock_conn_cm.__enter__.return_value = mock_conn
+    mock_conn_cm.__exit__.return_value = None
+
+    with patch("api.routes.conexao", return_value=mock_conn_cm):
+        res = client.get(f"/api/historico?device_id={uid}")
+
+    assert res.status_code == 200
+    dados = res.get_json()
+    assert re.match(
+        r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00$",
+        dados[0]["created_at"],
+    )
+    sql_executado = mock_cur.execute.call_args[0][0]
+    assert 'to_char(created_at, \'YYYY-MM-DD"T"HH24:MI:SSOF\') AS created_at' in sql_executado
+    assert "janela_minutos" in sql_executado
+    assert "inicio_em" in sql_executado
+
+
+def test_pes_hta_alimenta_high_blood_pressure_no_modelo_e_no_insert(client):
+    sintomas = {c: False for c in SYMPTOM_COLUMNS if c != "high_blood_pressure"}
+    payload = _payload_completo(sintomas=sintomas, historico={"pes_hta": True})
+
+    mock_conn_cm = MagicMock()
+    mock_conn = MagicMock()
+    mock_conn_cm.__enter__.return_value = mock_conn
+    mock_conn_cm.__exit__.return_value = None
+
+    with patch("api.routes.prever_risco", return_value=("baixo", 0.01)) as mock_ml, patch(
+        "api.routes.explicar_previsao", return_value=[]
+    ), patch("api.routes.conexao", return_value=mock_conn_cm), patch(
+        "api.routes.inserir_avaliacao", return_value=88
+    ) as mock_insert:
+        res = client.post("/api/avaliar", json=payload)
+
+    assert res.status_code == 201
+    assert mock_ml.call_args[0][0]["high_blood_pressure"] is True
+    assert mock_insert.call_args[0][1]["high_blood_pressure"] is True
+
+
+def test_sem_pes_hta_e_sem_high_blood_pressure_modelo_recebe_false(client):
+    sintomas = {c: False for c in SYMPTOM_COLUMNS if c != "high_blood_pressure"}
+    payload = _payload_completo(sintomas=sintomas)
+
+    mock_conn_cm = MagicMock()
+    mock_conn = MagicMock()
+    mock_conn_cm.__enter__.return_value = mock_conn
+    mock_conn_cm.__exit__.return_value = None
+
+    with patch("api.routes.prever_risco", return_value=("baixo", 0.01)) as mock_ml, patch(
+        "api.routes.explicar_previsao", return_value=[]
+    ), patch("api.routes.conexao", return_value=mock_conn_cm), patch(
+        "api.routes.inserir_avaliacao", return_value=89
+    ):
+        res = client.post("/api/avaliar", json=payload)
+
+    assert res.status_code == 201
+    assert mock_ml.call_args[0][0]["high_blood_pressure"] is False
+
+
+def test_high_blood_pressure_string_devolve_400(client):
+    sintomas = _sintomas_falsos()
+    sintomas["high_blood_pressure"] = "sim"
+    payload = _payload_completo(sintomas=sintomas)
+
+    res = client.post("/api/avaliar", json=payload)
+    assert res.status_code == 400
+    assert "high_blood_pressure" in res.get_json()["erro"]
+
+
+def test_caso_so_de_alarme_usa_narrativa_alarme(client):
+    from triagem.sinais_alarme import NOTA_HEMORRAGICA
+
+    payload = _payload_rapido(cefaleia_subita_intensa=True)
+
+    mock_conn_cm = MagicMock()
+    mock_conn = MagicMock()
+    mock_conn_cm.__enter__.return_value = mock_conn
+    mock_conn_cm.__exit__.return_value = None
+
+    with patch("api.routes.conexao", return_value=mock_conn_cm), patch(
+        "api.routes.inserir_avaliacao", return_value=90
+    ):
+        res = client.post("/api/avaliar", json=payload)
+
+    assert res.status_code == 201
+    corpo = res.get_json()
+    narrativa = corpo["explicacao_narrativa"]
+    assert "não pertencem ao BE-FAST" in narrativa
+    assert "critério BE-FAST" not in narrativa
+    assert "cefaleia súbita e intensa" in narrativa
+    assert "sobretudo hemorrágico" in narrativa
+    assert ".." not in narrativa
+    assert ": Cefaleia" not in narrativa
+
+    sinais_alarme = corpo["sinais_alarme"]
+    assert sinais_alarme["presentes"] == ["cefaleia súbita e intensa"]
+    assert NOTA_HEMORRAGICA not in sinais_alarme["presentes"]
+    assert sinais_alarme["nota"] == NOTA_HEMORRAGICA
+
+
+def test_befast_positivo_sem_alarme_mantem_gerar_narrativa(client):
+    payload = _payload_rapido(
+        befast={
+            "equilibrio_alterado": False,
+            "visao_alterada": False,
+            "face_caida": True,
+            "braco_fraco": False,
+            "fala_alterada": False,
+        }
+    )
+
+    mock_conn_cm = MagicMock()
+    mock_conn = MagicMock()
+    mock_conn_cm.__enter__.return_value = mock_conn
+    mock_conn_cm.__exit__.return_value = None
+
+    with patch("api.routes.conexao", return_value=mock_conn_cm), patch(
+        "api.routes.inserir_avaliacao", return_value=91
+    ):
+        res = client.post("/api/avaliar", json=payload)
+
+    assert res.status_code == 201
+    narrativa = res.get_json()["explicacao_narrativa"]
+    assert "critério BE-FAST" in narrativa
+
+
 def test_historico_limite_acima_de_200_e_truncado_para_200(client):
     uid = "33333333-3333-4333-8333-333333333333"
 

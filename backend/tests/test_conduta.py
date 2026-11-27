@@ -1,4 +1,4 @@
-from triagem.conduta import aplicar_piso, montar_tags, aviso_terapeutico
+from triagem.conduta import aplicar_piso, montar_tags, aviso_terapeutico, ajustar_mensagem
 
 
 def test_aplicar_piso_nunca_reduz():
@@ -30,4 +30,21 @@ def test_aviso_terapeutico_com_e_sem_anticoagulante_sangramento():
     assert "provavelmente está contraindicada" in aviso_terapeutico(True, True)
     assert "Sangramento ativo" in aviso_terapeutico(False, True)
     assert "Uso de anticoagulante" in aviso_terapeutico(True, False)
+
+
+def test_montar_tags_inclui_fora_da_janela_em_suporte():
+    assert montar_tags(False, False, False, "suporte") == ["fora_da_janela"]
+    assert montar_tags(False, False, False, "critico") == []
+
+
+def test_ajustar_mensagem():
+    msg_fast = "Emergência detectada. Cada minuto conta."
+    ajustada = ajustar_mensagem(msg_fast, "suporte")
+    assert "Cada minuto conta." not in ajustada
+    assert "janela de reperfusão fechou" in ajustada
+
+    assert ajustar_mensagem(msg_fast, "critico") == msg_fast
+
+    msg_sem_frase = "Risco moderado identificado."
+    assert ajustar_mensagem(msg_sem_frase, "suporte") == msg_sem_frase
 

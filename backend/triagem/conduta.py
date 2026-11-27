@@ -15,7 +15,12 @@ def aplicar_piso(resultado: str, piso: str | None) -> str:
     return resultado
 
 
-def montar_tags(alarme: bool, anticoagulante: bool, sangramento_ativo: bool) -> list[str]:
+def montar_tags(
+    alarme: bool,
+    anticoagulante: bool,
+    sangramento_ativo: bool,
+    janela_estado: str | None = None,
+) -> list[str]:
     tags = []
     if alarme:
         tags.append("suspeita_hemorragica")
@@ -23,7 +28,30 @@ def montar_tags(alarme: bool, anticoagulante: bool, sangramento_ativo: bool) -> 
         tags.append("anticoagulacao")
     if sangramento_ativo:
         tags.append("sangramento_ativo")
+    if janela_estado == "suporte":
+        tags.append("fora_da_janela")
     return tags
+
+
+def ajustar_mensagem(mensagem: str, janela_estado: str) -> str:
+    """Fora das janelas de reperfusão não há 'minuto a contar'."""
+    if janela_estado != "suporte":
+        return mensagem
+    return mensagem.replace(
+        "Cada minuto conta.",
+        "Já passaram mais de 24 h: a janela de reperfusão fechou, mas a "
+        "avaliação médica continua necessária para investigar a causa e "
+        "prevenir recorrência.",
+    )
+
+
+def narrativa_alarme(presentes: list[str]) -> str:
+    sinais = "; ".join(presentes)
+    return (
+        "Este resultado foi classificado como EMERGÊNCIA por sinais de alarme "
+        f"que não pertencem ao BE-FAST: {sinais}. Estes sinais são reconhecidos "
+        "em AVC, sobretudo hemorrágico, e não são excluídos por BE-FAST negativo."
+    )
 
 
 def aviso_terapeutico(anticoagulante: bool, sangramento_ativo: bool) -> str | None:
