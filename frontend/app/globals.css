@@ -62,6 +62,8 @@
 
 :root {
   color-scheme: light;
+  --brand-ink: #172B49;
+  --brand-alert: #B20826;
   --background: oklch(0.985 0.004 106);
   --foreground: oklch(0.29 0.02 220);
   --card: oklch(1 0 0);

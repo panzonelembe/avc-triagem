@@ -1,10 +1,10 @@
 "use client"
 
+import Image from "next/image"
 import { motion, useReducedMotion } from "framer-motion"
 import { ArrowRight, BookOpen, Clock, History, LayoutDashboard, ShieldCheck } from "lucide-react"
 import type { Screen } from "@/lib/avc"
 import { Button } from "@/components/ui/button"
-import { BreathingHeart } from "@/components/avc/heart-pulse"
 
 export function WelcomeScreen({
   onStart,
@@ -24,7 +24,14 @@ export function WelcomeScreen({
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.5, ease: "easeOut" }}
       >
-        <BreathingHeart className="size-28" />
+        <Image
+          src="/logo.svg"
+          alt="CuidaAVC"
+          width={112}
+          height={106}
+          className="size-28 object-contain"
+          priority
+        />
       </motion.div>
 
       <motion.div

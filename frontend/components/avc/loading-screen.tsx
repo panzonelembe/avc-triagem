@@ -1,8 +1,8 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Image from "next/image"
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
-import { BreathingHeart } from "@/components/avc/heart-pulse"
 
 const MESSAGES = [
   "A analisar os seus sintomas...",
@@ -24,7 +24,14 @@ export function LoadingScreen() {
 
   return (
     <div className="flex min-h-[80svh] flex-col items-center justify-center gap-8 text-center">
-      <BreathingHeart className="size-24" />
+      <Image
+        src="/logo.svg"
+        alt="CuidaAVC"
+        width={96}
+        height={91}
+        className="size-24 object-contain"
+        priority
+      />
       <div className="h-6">
         <AnimatePresence mode="wait">
           <motion.p

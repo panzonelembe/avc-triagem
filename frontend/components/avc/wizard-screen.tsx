@@ -14,7 +14,6 @@ import {
   Footprints,
   Frown,
   Gauge,
-  HeartPulse,
   Info,
   type LucideIcon,
   Moon,
@@ -74,8 +73,8 @@ const FAST_CARDS: FieldDef[] = [
   { field: "fala_alterada", label: "A fala está enrolada ou incompreensível?", icon: Speech },
 ]
 
-const HEART_CARDS: FieldDef[] = [
-  { field: "chest_pain", label: "Dor no peito", icon: HeartPulse },
+const CIRCULATION_CARDS: FieldDef[] = [
+  { field: "chest_pain", label: "Dor no peito", icon: Activity },
   { field: "irregular_heartbeat", label: "Batimento cardíaco irregular", icon: Activity },
   { field: "high_blood_pressure", label: "Pressão arterial elevada", icon: Gauge },
   { field: "chest_discomfort_activity", label: "Desconforto no peito durante atividade", icon: Footprints },
@@ -156,7 +155,7 @@ export function WizardScreen({
   const cardsFor = useMemo(() => {
     switch (step) {
       case 1:
-        return HEART_CARDS
+        return CIRCULATION_CARDS
       case 2:
         return BREATH_CARDS
       case 3:

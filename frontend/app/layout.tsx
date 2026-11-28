@@ -16,12 +16,18 @@ export const metadata: Metadata = {
     'Uma plataforma de triagem inteligente para apoiar a identificação precoce de sinais de AVC com informação clara e acessível.',
   generator: 'v0.app',
   applicationName: 'CuidaAVC',
-  manifest: '/manifest.json',
+  icons: {
+    icon: [
+      { url: '/favicon-32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/favicon.ico', sizes: '32x32' },
+    ],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
 }
 
 export const viewport: Viewport = {
   colorScheme: 'light',
-  themeColor: '#fafaf9',
+  themeColor: '#0F3D3E',
   userScalable: true,
 }
 
