@@ -63,6 +63,33 @@ export async function saveAssessment(result: AssessmentResult, input: Record<str
   })
 }
 
+export function normalizarRegistro(registro: Record<string, any>): HistoryEntry {
+  const janelaTerapeutica = registro.janela_terapeutica ?? {
+    estado: "desconhecido",
+    nivel: null,
+    mensagem: "Registo anterior à atualização: janela não calculada.",
+    marcos: null,
+  }
+  return {
+    ...registro,
+    janela_estado: registro.janela_estado ?? janelaTerapeutica.estado ?? "desconhecido",
+    janela_terapeutica: janelaTerapeutica,
+    risco_basal: registro.risco_basal ?? { pontos: 0, fatores: [], piso_aplicado: null },
+    sinais_alarme: registro.sinais_alarme ?? { positivo: false, presentes: [], nota: null },
+    tags: Array.isArray(registro.tags) ? registro.tags : [],
+    fatores_contribuintes: Array.isArray(registro.fatores_contribuintes)
+      ? registro.fatores_contribuintes
+      : [],
+    sintomas_adicionais: Array.isArray(registro.sintomas_adicionais)
+      ? registro.sintomas_adicionais
+      : [],
+    explicacao_narrativa:
+      typeof registro.explicacao_narrativa === "string" ? registro.explicacao_narrativa : "",
+    aviso_terapeutico: registro.aviso_terapeutico ?? null,
+    aviso_pediatrico: registro.aviso_pediatrico ?? null,
+  } as unknown as HistoryEntry
+}
+
 export async function getAllAssessments(): Promise<HistoryEntry[]> {
   return withStore("readonly", (store) => {
     return new Promise<HistoryEntry[]>((resolve, reject) => {
@@ -71,10 +98,26 @@ export async function getAllAssessments(): Promise<HistoryEntry[]> {
         const items = (req.result || []) as StoredEntry[]
         // Map to HistoryEntry shape — prefer server result.created_at when present
         const mapped: HistoryEntry[] = items
-          .map((e) => ({ ...(e.result as any), created_at: e.created_at }))
+          .map((e) =>
+            normalizarRegistro({
+              ...(e.input as any),
+              ...(e.result as any),
+              created_at: e.created_at,
+            })
+          )
           .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
         resolve(mapped)
       }
+      req.onerror = () => reject(req.error)
+    })
+  })
+}
+
+export async function clearAssessments(): Promise<void> {
+  await withStore("readwrite", (store) => {
+    return new Promise<void>((resolve, reject) => {
+      const req = store.clear()
+      req.onsuccess = () => resolve()
       req.onerror = () => reject(req.error)
     })
   })

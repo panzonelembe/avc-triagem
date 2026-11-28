@@ -125,7 +125,13 @@ export default function Page() {
             ) : screen === "history" ? (
               <HistoryScreen onStart={startNew} />
             ) : screen === "dashboard" ? (
-              <DashboardScreen onStart={startNew} />
+              <DashboardScreen
+                onStart={startNew}
+                onOpenResult={(entry) => {
+                  setResult(entry)
+                  setScreen("result")
+                }}
+              />
             ) : screen === "informacao" ? (
               <InformacaoScreen />
             ) : (

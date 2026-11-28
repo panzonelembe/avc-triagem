@@ -110,6 +110,12 @@ export function ResultScreen({
   const adicionais = result.sintomas_adicionais ?? []
   // Only show "outros sintomas" that are not already listed as contributing signs.
   const outrosSintomas = adicionais.filter((s) => !fatores.includes(s))
+  const anyResult = result as any
+  const janela = anyResult.janela_terapeutica ?? null
+  const marcos = janela?.marcos ?? null
+  const riscoBasal = anyResult.risco_basal ?? null
+  const narrativaTexto =
+    typeof result.explicacao_narrativa === "string" ? result.explicacao_narrativa.trim() : ""
   const [sharing, setSharing] = useState(false)
   const [canShare, setCanShare] = useState(false)
 
@@ -211,15 +217,63 @@ export function ResultScreen({
       </Card>
 
       {/* Porque este resultado? — full narrative explanation */}
-      {result.explicacao_narrativa ? (
+      {narrativaTexto ? (
         <Card className="rounded-2xl p-5 shadow-sm">
           <div className="flex items-center gap-2">
             <Lightbulb className="size-4.5 shrink-0 text-primary" aria-hidden />
             <h3 className="text-base font-semibold text-foreground">Porque este resultado?</h3>
           </div>
           <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground text-pretty">
-            {result.explicacao_narrativa}
+            {narrativaTexto}
           </p>
+        </Card>
+      ) : null}
+
+      {/* Janela terapêutica — tolerante a registos antigos (marcos null esconde a régua) */}
+      {janela ? (
+        <Card className="rounded-2xl p-5 shadow-sm">
+          <h3 className="text-base font-semibold text-foreground">Janela terapêutica</h3>
+          {janela.mensagem ? (
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground text-pretty">
+              {janela.mensagem}
+            </p>
+          ) : null}
+          {marcos ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {Array.isArray(marcos.cruzados)
+                ? marcos.cruzados.map((m: any, idx: number) => (
+                    <span
+                      key={`${m?.minuto ?? idx}`}
+                      className="inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground"
+                    >
+                      ✓ {m?.rotulo ?? ""}
+                    </span>
+                  ))
+                : null}
+              {marcos.proximo ? (
+                <span className="inline-flex items-center rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground">
+                  Próximo: {marcos.proximo.rotulo}
+                  {typeof marcos.proximo.faltam === "number"
+                    ? ` (faltam ${marcos.proximo.faltam} min)`
+                    : ""}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {/* Risco basal — oculto quando pontos === 0 */}
+      {riscoBasal && typeof riscoBasal.pontos === "number" && riscoBasal.pontos > 0 ? (
+        <Card className="rounded-2xl p-5 shadow-sm">
+          <h3 className="text-base font-semibold text-foreground">
+            Risco basal ({riscoBasal.pontos} {riscoBasal.pontos === 1 ? "ponto" : "pontos"})
+          </h3>
+          {Array.isArray(riscoBasal.fatores) && riscoBasal.fatores.length > 0 ? (
+            <p className="mt-2 text-sm text-muted-foreground text-pretty">
+              {riscoBasal.fatores.join(", ")}
+            </p>
+          ) : null}
         </Card>
       ) : null}
 

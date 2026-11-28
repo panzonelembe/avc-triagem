@@ -1,4 +1,10 @@
-from triagem.conduta import aplicar_piso, montar_tags, aviso_terapeutico, ajustar_mensagem
+from triagem.conduta import (
+    aplicar_piso,
+    montar_tags,
+    aviso_terapeutico,
+    ajustar_mensagem,
+    aviso_pediatrico,
+)
 
 
 def test_aplicar_piso_nunca_reduz():
@@ -47,4 +53,12 @@ def test_ajustar_mensagem():
 
     msg_sem_frase = "Risco moderado identificado."
     assert ajustar_mensagem(msg_sem_frase, "suporte") == msg_sem_frase
+
+
+def test_tag_e_aviso_pediatrico():
+    assert montar_tags(False, False, False, age=15) == ["pediatrico"]
+    assert montar_tags(False, False, False, age=16) == []
+    assert aviso_pediatrico(16) is None
+    aviso = aviso_pediatrico(12)
+    assert aviso is not None and "Idade pediátrica" in aviso
 

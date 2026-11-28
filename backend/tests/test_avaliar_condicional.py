@@ -522,6 +522,50 @@ def test_befast_positivo_sem_alarme_mantem_gerar_narrativa(client):
     assert "critério clínico BE-FAST" in narrativa
 
 
+def test_avaliar_idade_pediatrica_inclui_tag_e_aviso(client):
+    payload_crianca = _payload_rapido(
+        age=12,
+        befast={
+            "equilibrio_alterado": False,
+            "visao_alterada": False,
+            "face_caida": True,
+            "braco_fraco": False,
+            "fala_alterada": False,
+        },
+    )
+    payload_adulto = _payload_rapido(
+        age=16,
+        befast={
+            "equilibrio_alterado": False,
+            "visao_alterada": False,
+            "face_caida": True,
+            "braco_fraco": False,
+            "fala_alterada": False,
+        },
+    )
+
+    mock_conn_cm = MagicMock()
+    mock_conn = MagicMock()
+    mock_conn_cm.__enter__.return_value = mock_conn
+    mock_conn_cm.__exit__.return_value = None
+
+    with patch("api.routes.conexao", return_value=mock_conn_cm), patch(
+        "api.routes.inserir_avaliacao", return_value=95
+    ):
+        res_c = client.post("/api/avaliar", json=payload_crianca)
+        res_a = client.post("/api/avaliar", json=payload_adulto)
+
+    assert res_c.status_code == 201
+    corpo_c = res_c.get_json()
+    assert "pediatrico" in corpo_c["tags"]
+    assert corpo_c["aviso_pediatrico"] is not None
+
+    assert res_a.status_code == 201
+    corpo_a = res_a.get_json()
+    assert "pediatrico" not in corpo_a["tags"]
+    assert corpo_a["aviso_pediatrico"] is None
+
+
 def test_historico_limite_acima_de_200_e_truncado_para_200(client):
     uid = "33333333-3333-4333-8333-333333333333"
 

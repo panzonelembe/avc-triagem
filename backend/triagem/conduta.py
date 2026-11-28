@@ -20,6 +20,7 @@ def montar_tags(
     anticoagulante: bool,
     sangramento_ativo: bool,
     janela_estado: str | None = None,
+    age: int | None = None,
 ) -> list[str]:
     tags = []
     if alarme:
@@ -30,7 +31,19 @@ def montar_tags(
         tags.append("sangramento_ativo")
     if janela_estado == "suporte":
         tags.append("fora_da_janela")
+    if age is not None and age < 16:
+        tags.append("pediatrico")
     return tags
+
+
+def aviso_pediatrico(age: int) -> str | None:
+    if age >= 16:
+        return None
+    return (
+        "Idade pediátrica: o modelo foi treinado em população adulta, então a "
+        "probabilidade é aproximada. Os sinais de alarme, o BE-FAST e o risco "
+        "basal continuam válidos."
+    )
 
 
 def ajustar_mensagem(mensagem: str, janela_estado: str) -> str:

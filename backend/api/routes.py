@@ -21,6 +21,7 @@ from triagem.conduta import (
     montar_tags,
     aviso_terapeutico,
     ajustar_mensagem,
+    aviso_pediatrico,
 )
 from triagem.narrativa import narrativa
 
@@ -246,8 +247,9 @@ def avaliar():
             "presentes": explicar_alarme(dados) if alarme else [],
             "nota": nota_hemorragica(dados),
         },
-        "tags": montar_tags(alarme, anticoagulante, sangramento_ativo, janela["estado"]),
+        "tags": montar_tags(alarme, anticoagulante, sangramento_ativo, janela["estado"], dados["age"]),
         "aviso_terapeutico": aviso_terapeutico(anticoagulante, sangramento_ativo),
+        "aviso_pediatrico": aviso_pediatrico(dados["age"]),
     }
 
     return jsonify(corpo), (201 if novo_id is not None else 503)
