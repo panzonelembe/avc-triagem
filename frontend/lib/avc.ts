@@ -42,7 +42,7 @@ export type CampoSintoma = (typeof CAMPOS_SINTOMA)[number]
 export type Befast = Record<CampoBefast, boolean>
 export type Sintomas = Record<CampoSintoma, boolean>
 
-export interface Historico {
+export type Historico = {
   pes_hta?: boolean
   pes_avc_ait?: boolean
   pes_fibrilacao_atrial?: boolean
@@ -116,7 +116,7 @@ export interface SinaisAlarmeResult {
 }
 
 export interface AssessmentResult {
-  id?: number | string
+  id?: number | string | null
   resultado_risco: RiskLevel
   mensagem: string
   probabilidade: number | null
@@ -137,7 +137,7 @@ export interface AssessmentResult {
 }
 
 export interface HistoryEntry extends AssessmentResult {
-  id?: number | string
+  id?: number | string | null
   created_at: string
   age: number
   sexo?: Sexo | string | null
@@ -199,11 +199,8 @@ export async function submitAssessment(payload: Payload): Promise<AssessmentResu
 
   // If browser knows it's offline, skip network attempt early.
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
-    const { preverRiscoLocal } = await import("@/lib/prever-local")
-    const resultado = (await preverRiscoLocal(
-      body as unknown as Parameters<typeof preverRiscoLocal>[0],
-    )) as AssessmentResult
-    resultado.calculado_offline = true
+    const { preverLocal } = await import("@/lib/prever-local")
+    const resultado = await preverLocal(body)
     const { saveAssessment } = await import("@/lib/local-history")
     await saveAssessment(resultado, body, false)
     return resultado
@@ -219,6 +216,16 @@ export async function submitAssessment(payload: Payload): Promise<AssessmentResu
       signal: controller.signal,
     })
 
+    if (res.status === 503) {
+      const data = await res.json().catch(() => null)
+      if (data && typeof data === "object" && "resultado_risco" in data) {
+        const result503 = { ...(data as AssessmentResult), id: null }
+        const { saveAssessment } = await import("@/lib/local-history")
+        await saveAssessment(result503, body, false)
+        return result503
+      }
+    }
+
     if (!res.ok) {
       throw new Error(`Erro do servidor (${res.status})`)
     }
@@ -229,11 +236,8 @@ export async function submitAssessment(payload: Payload): Promise<AssessmentResu
     return result
   } catch (err) {
     try {
-      const { preverRiscoLocal } = await import("@/lib/prever-local")
-      const resultado = (await preverRiscoLocal(
-        body as unknown as Parameters<typeof preverRiscoLocal>[0],
-      )) as AssessmentResult
-      resultado.calculado_offline = true
+      const { preverLocal } = await import("@/lib/prever-local")
+      const resultado = await preverLocal(body)
       const { saveAssessment } = await import("@/lib/local-history")
       await saveAssessment(resultado, body, false)
       return resultado
@@ -264,6 +268,13 @@ export interface AssistantResponse {
  * non-200 responses, or a payload without a usable "resposta" — callers should
  * treat any rejection as "assistant unavailable" and fall back to the FAQ.
  */
+export class AssistantRateLimitError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = "AssistantRateLimitError"
+  }
+}
+
 export async function askAssistant(pergunta: string, timeoutMs = 20000): Promise<string> {
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     throw new Error("offline")
@@ -278,6 +289,12 @@ export async function askAssistant(pergunta: string, timeoutMs = 20000): Promise
       body: JSON.stringify({ pergunta, device_id: obterDeviceId() }),
       signal: controller.signal,
     })
+    if (res.status === 429) {
+      const errData = (await res.json().catch(() => ({}))) as AssistantResponse
+      throw new AssistantRateLimitError(
+        errData.erro || "Limite de perguntas atingido. Aguarde um minuto e tente novamente.",
+      )
+    }
     if (!res.ok) throw new Error(`assistant unavailable (${res.status})`)
     const data = (await res.json()) as AssistantResponse
     if (!data.resposta) throw new Error(data.erro || "assistant unavailable")

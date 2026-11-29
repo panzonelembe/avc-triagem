@@ -30,7 +30,19 @@ function HistoryItem({ entry, index }: { entry: HistoryEntry; index: number }) {
           className="flex w-full items-center gap-3 p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
         >
           <div className="flex flex-1 flex-col gap-2">
-            <RiskBadge level={entry.resultado_risco} />
+            <div className="flex flex-wrap items-center gap-1.5">
+              <RiskBadge level={entry.resultado_risco} />
+              {entry.janela_terapeutica?.estado ? (
+                <span className="inline-flex items-center rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">
+                  {entry.janela_terapeutica.estado}
+                </span>
+              ) : null}
+              {Array.isArray(entry.tags) && entry.tags.includes("suspeita_hemorragica") ? (
+                <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-900">
+                  Suspeita hemorrágica
+                </span>
+              ) : null}
+            </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5">
                 <CalendarClock className="size-3.5" aria-hidden />

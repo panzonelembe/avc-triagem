@@ -1,9 +1,10 @@
 "use client"
 
-import { useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
 import { BookOpen, MessageCircle, Search, Send, Sparkles, WifiOff } from "lucide-react"
-import { askAssistant } from "@/lib/avc"
+import { askAssistant, AssistantRateLimitError } from "@/lib/avc"
+import { obterDeviceId } from "@/lib/device-id"
 import { FAQ, INFO_CONTENT, INFO_TABS, type FaqPair, type InfoTab } from "@/lib/education"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -13,6 +14,7 @@ import { cn } from "@/lib/utils"
 type ChatMessage =
   | { id: string; role: "user"; text: string }
   | { id: string; role: "assistant"; text: string }
+  | { id: string; role: "assistant-error"; text: string }
   | { id: string; role: "assistant-faq" }
 
 function uid() {
@@ -82,25 +84,64 @@ function FaqFallback() {
   )
 }
 
+const LIMITE_POR_MINUTO = 6
+
+function lerUsoMinuto(deviceId: string): number[] {
+  if (typeof window === "undefined" || !deviceId) return []
+  try {
+    const raw = window.localStorage.getItem(`cuidaavc.assistente.${deviceId}`)
+    const arr = raw ? (JSON.parse(raw) as number[]) : []
+    const agora = Date.now()
+    return arr.filter((t) => typeof t === "number" && agora - t < 60_000)
+  } catch {
+    return []
+  }
+}
+
+function registarUsoMinuto(deviceId: string): number {
+  const atuais = lerUsoMinuto(deviceId)
+  const atualizados = [...atuais, Date.now()]
+  try {
+    window.localStorage.setItem(`cuidaavc.assistente.${deviceId}`, JSON.stringify(atualizados))
+  } catch {}
+  return atualizados.length
+}
+
 function Assistant() {
   const reduce = useReducedMotion()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [input, setInput] = useState("")
   const [loading, setLoading] = useState(false)
+  const [usadasMinuto, setUsadasMinuto] = useState(0)
   const scrollRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const id = obterDeviceId()
+    setUsadasMinuto(lerUsoMinuto(id).length)
+    const timer = setInterval(() => {
+      setUsadasMinuto(lerUsoMinuto(id).length)
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [])
 
   const send = async () => {
     const pergunta = input.trim()
     if (!pergunta || loading) return
+    const id = obterDeviceId()
+    setUsadasMinuto(registarUsoMinuto(id))
     setInput("")
     setMessages((prev) => [...prev, { id: uid(), role: "user", text: pergunta }])
     setLoading(true)
     try {
       const resposta = await askAssistant(pergunta)
       setMessages((prev) => [...prev, { id: uid(), role: "assistant", text: resposta }])
-    } catch {
-      // Offline, timeout, or backend failure — never crash, show the FAQ fallback.
-      setMessages((prev) => [...prev, { id: uid(), role: "assistant-faq" }])
+    } catch (err) {
+      if (err instanceof AssistantRateLimitError) {
+        setMessages((prev) => [...prev, { id: uid(), role: "assistant-error", text: err.message }])
+      } else {
+        // Offline, timeout, or backend failure — never crash, show the FAQ fallback.
+        setMessages((prev) => [...prev, { id: uid(), role: "assistant-faq" }])
+      }
     } finally {
       setLoading(false)
       requestAnimationFrame(() => {
@@ -120,14 +161,19 @@ function Assistant() {
 
   return (
     <Card className="flex flex-col gap-4 rounded-2xl p-4 shadow-sm sm:p-5">
-      <div className="flex items-center gap-2.5">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <Sparkles className="size-4.5" aria-hidden />
-        </span>
-        <div className="flex flex-col">
-          <h3 className="text-base font-semibold text-foreground">Assistente</h3>
-          <p className="text-xs text-muted-foreground">Tire dúvidas sobre AVC. Não substitui aconselhamento médico.</p>
+      <div className="flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <Sparkles className="size-4.5" aria-hidden />
+          </span>
+          <div className="flex flex-col">
+            <h3 className="text-base font-semibold text-foreground">Assistente</h3>
+            <p className="text-xs text-muted-foreground">Tire dúvidas sobre AVC.</p>
+          </div>
         </div>
+        <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground">
+          {usadasMinuto} de {LIMITE_POR_MINUTO} por minuto
+        </span>
       </div>
 
       {messages.length > 0 ? (
@@ -137,6 +183,16 @@ function Assistant() {
               return (
                 <div key={m.id} className="max-w-[92%] self-start rounded-2xl rounded-tl-sm bg-muted p-3.5">
                   <FaqFallback />
+                </div>
+              )
+            }
+            if (m.role === "assistant-error") {
+              return (
+                <div
+                  key={m.id}
+                  className="max-w-[85%] self-start rounded-2xl rounded-tl-sm border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-950"
+                >
+                  {m.text}
                 </div>
               )
             }
@@ -199,6 +255,10 @@ function Assistant() {
           <Send className="size-4.5" aria-hidden />
         </Button>
       </div>
+
+      <p className="text-center text-xs text-muted-foreground">
+        Assistente educativo — não avalia o caso desta pessoa.
+      </p>
     </Card>
   )
 }
