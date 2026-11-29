@@ -7,6 +7,14 @@ const PRIORIDADE_LABEL: Record<string, string> = {
   media: "Média",
 }
 
+const TAG_LABELS: Record<string, string> = {
+  suspeita_hemorragica: "Suspeita hemorrágica",
+  anticoagulacao: "Anticoagulação",
+  sangramento_ativo: "Sangramento ativo",
+  fora_da_janela: "Fora da janela",
+  pediatrico: "Idade pediátrica",
+}
+
 type RGB = [number, number, number]
 
 // RGB approximations of the app's risk tokens, used for the PDF banner.
@@ -119,11 +127,54 @@ export function buildReportDoc(result: AssessmentResult): jsPDF {
   sectionHeading("Recomendação")
   paragraph(result.mensagem ?? "")
 
+  // ---- Janela terapêutica ----
+  if (result.janela_terapeutica?.mensagem) {
+    y += 8
+    sectionHeading("Janela terapêutica")
+    paragraph(result.janela_terapeutica.mensagem)
+    if (result.janela_terapeutica.aviso) {
+      paragraph(result.janela_terapeutica.aviso, MUTED, 10, 14)
+    }
+  }
+
+  // ---- Avisos clínicos ----
+  const avisos: string[] = [
+    result.aviso_terapeutico ?? "",
+    result.aviso_pediatrico ?? "",
+    result.sinais_alarme?.nota ?? "",
+  ].filter(Boolean)
+  if (avisos.length > 0) {
+    y += 8
+    sectionHeading("Avisos clínicos")
+    for (const av of avisos) {
+      paragraph(av)
+    }
+  }
+
+  // ---- Tags ----
+  if (Array.isArray(result.tags) && result.tags.length > 0) {
+    y += 8
+    sectionHeading("Etiquetas clínicas")
+    paragraph(result.tags.map((t) => TAG_LABELS[t] ?? t).join(" · "), SLATE, 10, 14)
+  }
+
   // ---- Porque este resultado? ----
   if (result.explicacao_narrativa) {
     y += 8
     sectionHeading("Porque este resultado?")
     paragraph(result.explicacao_narrativa)
+  }
+
+  // ---- Risco basal ----
+  if (result.risco_basal && result.risco_basal.pontos > 0) {
+    y += 8
+    sectionHeading(`Risco basal (${result.risco_basal.pontos} pontos)`)
+    if (Array.isArray(result.risco_basal.fatores) && result.risco_basal.fatores.length > 0) {
+      paragraph(result.risco_basal.fatores.join(", "))
+    }
+    if (result.risco_basal.piso_aplicado) {
+      paragraph(`Piso aplicado: ${result.risco_basal.piso_aplicado}`, MUTED, 10, 14)
+    }
   }
 
   // ---- Sinais identificados ----

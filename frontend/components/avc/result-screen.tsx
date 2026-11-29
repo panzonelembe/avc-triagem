@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react"
 import { motion, useReducedMotion } from "framer-motion"
 import {
   BrainCog,
+  Check,
   CircleCheck,
+  Clock,
   Download,
   FileText,
   History,
@@ -20,16 +22,33 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { type AssessmentResult, type EmergenciaContacto, getRiskConfig } from "@/lib/avc"
+import { type Janela, MARCOS_MIN } from "@/lib/janela-terapeutica"
 import { buildReportDoc, reportFileName } from "@/lib/report"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { RadialGauge } from "@/components/avc/radial-gauge"
+import { cn } from "@/lib/utils"
 
 const RISK_ICON: Record<string, LucideIcon> = {
   emergencia_fast: ShieldAlert,
   alto: TriangleAlert,
   moderado: Stethoscope,
   baixo: CircleCheck,
+}
+
+const TAG_LABELS: Record<string, string> = {
+  suspeita_hemorragica: "Suspeita hemorrágica",
+  anticoagulacao: "Anticoagulação",
+  sangramento_ativo: "Sangramento ativo",
+  fora_da_janela: "Fora da janela",
+  pediatrico: "Idade pediátrica",
+}
+
+const JANELA_PRIORIDADE_CLASS: Record<string, string> = {
+  critica: "border-red-300 bg-red-50 text-red-950",
+  alta: "border-orange-300 bg-orange-50 text-orange-950",
+  media: "border-amber-300 bg-amber-50 text-amber-950",
+  investigacao: "border-border bg-muted text-foreground",
 }
 
 type PriorityStyle = { bg: string; fg: string; ring: string; pulse: boolean }
@@ -45,7 +64,6 @@ function EmergencyBanner({ contacto }: { contacto: EmergenciaContacto }) {
   const ref = useRef<HTMLAnchorElement>(null)
   const style = PRIORITY_STYLE[contacto.prioridade] ?? PRIORITY_STYLE.media
 
-  // For critical priority, focus the button on mount so Enter triggers the call.
   useEffect(() => {
     if (contacto.prioridade === "critica") {
       ref.current?.focus()
@@ -58,11 +76,7 @@ function EmergencyBanner({ contacto }: { contacto: EmergenciaContacto }) {
     <motion.div
       role="alert"
       initial={reduce ? false : { opacity: 0, y: -8 }}
-      animate={
-        pulse
-          ? { opacity: 1, y: 0, scale: [1, 1.02, 1] }
-          : { opacity: 1, y: 0 }
-      }
+      animate={pulse ? { opacity: 1, y: 0, scale: [1, 1.02, 1] } : { opacity: 1, y: 0 }}
       transition={
         pulse
           ? { scale: { duration: 1.4, repeat: Number.POSITIVE_INFINITY, ease: "easeInOut" }, opacity: { duration: 0.3 } }
@@ -71,12 +85,6 @@ function EmergencyBanner({ contacto }: { contacto: EmergenciaContacto }) {
       className="flex flex-col gap-1 rounded-2xl p-1 shadow-lg"
       style={{ backgroundColor: style.bg }}
     >
-      {/*
-        Real anchor with a tel: href (never a JS-only onClick) — some mobile
-        browsers only trigger the dialer from a genuine tel: link. Note: tel:
-        links only open a dialer on actual phones (mobile browser or installed
-        PWA); on desktop they do nothing. That is expected OS behaviour, not a bug.
-      */}
       <a
         ref={ref}
         href={`tel:${contacto.numero}`}
@@ -88,8 +96,68 @@ function EmergencyBanner({ contacto }: { contacto: EmergenciaContacto }) {
           Ligar agora para {contacto.servico} ({contacto.numero})
         </span>
         <span className="text-sm font-medium opacity-90 text-pretty">{contacto.motivo}</span>
+        <span className="text-xs uppercase tracking-wide opacity-80">Prioridade: {contacto.prioridade}</span>
       </a>
     </motion.div>
+  )
+}
+
+function ReguaMarcos({ marcos }: { marcos: NonNullable<Janela["marcos"]> }) {
+  const cruzadosSet = new Set((marcos.cruzados ?? []).map((c) => c.minuto))
+  const proximoMin = marcos.proximo?.minuto ?? null
+  const proximoTexto = marcos.proximo
+    ? marcos.proximo.faltam === null
+      ? "marco pendente"
+      : `faltam ${marcos.proximo.faltam} min`
+    : "todos os marcos cruzados"
+
+  return (
+    <section
+      aria-label={`Régua de marcos da janela terapêutica: ${proximoTexto}`}
+      className="rounded-2xl border border-border bg-card p-4 shadow-sm"
+    >
+      <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <Clock className="size-3.5" aria-hidden />
+        Marcos da janela terapêutica
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {MARCOS_MIN.map(([minuto, rotulo]) => {
+          const cruzado = cruzadosSet.has(minuto)
+          const ehProximo = proximoMin === minuto
+          const faltam = ehProximo ? marcos.proximo?.faltam ?? null : null
+
+          return (
+            <div
+              key={minuto}
+              className={cn(
+                "flex flex-col justify-between gap-1.5 rounded-xl border p-2.5 text-xs transition-colors",
+                cruzado
+                  ? "border-border bg-muted text-muted-foreground"
+                  : ehProximo
+                    ? "border-primary bg-primary/10 font-medium text-foreground ring-1 ring-primary/30"
+                    : "border-border/60 bg-card text-muted-foreground opacity-45",
+              )}
+            >
+              <span className="leading-snug">
+                {cruzado ? (
+                  <span className="inline-flex items-center gap-1 font-medium">
+                    <Check className="size-3.5 shrink-0" aria-hidden />
+                    {rotulo}
+                  </span>
+                ) : (
+                  rotulo
+                )}
+              </span>
+              {ehProximo ? (
+                <span className="font-semibold text-primary">
+                  {faltam === null ? "marco pendente" : `faltam ${faltam} min`}
+                </span>
+              ) : null}
+            </div>
+          )
+        })}
+      </div>
+    </section>
   )
 }
 
@@ -106,20 +174,22 @@ export function ResultScreen({
   const cfg = getRiskConfig(result.resultado_risco)
   const Icon = RISK_ICON[result.resultado_risco] ?? CircleCheck
   const isML = result.fonte_alerta === "modelo_ml"
-  const fatores = result.fatores_contribuintes ?? []
-  const adicionais = result.sintomas_adicionais ?? []
-  // Only show "outros sintomas" that are not already listed as contributing signs.
-  const outrosSintomas = adicionais.filter((s) => !fatores.includes(s))
-  const anyResult = result as any
-  const janela = anyResult.janela_terapeutica ?? null
+
+  const janela = result.janela_terapeutica ?? null
   const marcos = janela?.marcos ?? null
-  const riscoBasal = anyResult.risco_basal ?? null
+  const riscoBasal = result.risco_basal ?? null
+  const pisoAplicado = riscoBasal?.piso_aplicado ?? null
+  const sinaisAlarme = result.sinais_alarme ?? null
+  const tags = Array.isArray(result.tags) ? result.tags : []
+  const fatores = Array.isArray(result.fatores_contribuintes) ? result.fatores_contribuintes : []
+  const adicionais = Array.isArray(result.sintomas_adicionais) ? result.sintomas_adicionais : []
+  const outrosSintomas = adicionais.filter((s) => !fatores.includes(s))
   const narrativaTexto =
     typeof result.explicacao_narrativa === "string" ? result.explicacao_narrativa.trim() : ""
+
   const [sharing, setSharing] = useState(false)
   const [canShare, setCanShare] = useState(false)
 
-  // Detect Web Share (with files) support after mount to avoid hydration mismatch.
   useEffect(() => {
     try {
       const probe = new File([new Blob()], "probe.pdf", { type: "application/pdf" })
@@ -155,7 +225,6 @@ export function ResultScreen({
         doc.save(name)
       }
     } catch (err) {
-      // AbortError happens when the user cancels the share sheet — ignore it.
       if (!(err instanceof DOMException && err.name === "AbortError")) {
         console.log("[v0] share failed, falling back to download:", err)
       }
@@ -164,10 +233,73 @@ export function ResultScreen({
     }
   }
 
+  const fonteLabel =
+    result.fonte_alerta === "modelo_ml"
+      ? "Inteligência Artificial"
+      : result.fonte_alerta === "regra_alarme"
+        ? "Sinais de Alarme"
+        : "Critério Clínico BE-FAST"
+
   return (
     <div className="flex flex-col gap-5 py-4">
+      {/* 1. Faixa da janela */}
+      {janela?.mensagem ? (
+        <div
+          className={cn(
+            "rounded-2xl border p-4 shadow-sm",
+            JANELA_PRIORIDADE_CLASS[janela.prioridade] ?? JANELA_PRIORIDADE_CLASS.investigacao,
+          )}
+        >
+          <p className="text-sm font-medium leading-relaxed text-pretty">{janela.mensagem}</p>
+          {janela.aviso ? <p className="mt-1 text-xs opacity-80">{janela.aviso}</p> : null}
+        </div>
+      ) : null}
+
+      {/* 2. Régua de marcos */}
+      {marcos ? <ReguaMarcos marcos={marcos} /> : null}
+
+      {/* 3. Banner de emergência */}
       {result.emergencia_contacto ? <EmergencyBanner contacto={result.emergencia_contacto} /> : null}
 
+      {/* 4. aviso_terapeutico */}
+      {result.aviso_terapeutico ? (
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
+          <TriangleAlert className="mt-0.5 size-5 shrink-0 text-amber-700" aria-hidden />
+          <p className="text-sm leading-relaxed text-pretty">{result.aviso_terapeutico}</p>
+        </div>
+      ) : null}
+
+      {/* 5. aviso_pediatrico */}
+      {result.aviso_pediatrico ? (
+        <div className="flex items-start gap-3 rounded-2xl border border-border bg-muted p-4 text-foreground">
+          <Info className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+          <p className="text-sm leading-relaxed text-pretty">{result.aviso_pediatrico}</p>
+        </div>
+      ) : null}
+
+      {/* 6. sinais_alarme.nota */}
+      {sinaisAlarme?.nota ? (
+        <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-950">
+          <ShieldAlert className="mt-0.5 size-5 shrink-0 text-red-700" aria-hidden />
+          <p className="text-sm leading-relaxed text-pretty">{sinaisAlarme.nota}</p>
+        </div>
+      ) : null}
+
+      {/* 7. Chips de tags */}
+      {tags.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          {tags.map((tag) => (
+            <span
+              key={tag}
+              className="inline-flex items-center rounded-full border border-border bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground"
+            >
+              {TAG_LABELS[tag] ?? tag}
+            </span>
+          ))}
+        </div>
+      ) : null}
+
+      {/* 8. Gauge do risco + 9. Probabilidade */}
       <Card
         className="overflow-hidden rounded-3xl border-l-4 p-0 shadow-sm"
         style={{ borderLeftColor: cfg.color }}
@@ -198,17 +330,26 @@ export function ResultScreen({
             </p>
           </div>
 
-          {result.probabilidade !== null && result.probabilidade !== undefined ? (
-            <RadialGauge value={result.probabilidade} color={cfg.color} />
+          {typeof result.probabilidade === "number" ? (
+            pisoAplicado === null ? (
+              <RadialGauge value={result.probabilidade} color={cfg.color} />
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Probabilidade do modelo: {Math.round(result.probabilidade * 100)}% — risco elevado por histórico
+              </p>
+            )
           ) : null}
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-xs font-medium text-secondary-foreground">
               {isML ? <BrainCog className="size-3.5" aria-hidden /> : <ShieldAlert className="size-3.5" aria-hidden />}
-              Avaliado por: {isML ? "Inteligência Artificial" : "Critério Clínico BE-FAST"}
+              Avaliado por: {fonteLabel}
             </span>
             {result.calculado_offline ? (
-              <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground" title="Calculado offline no dispositivo">
+              <span
+                className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
+                title="Calculado offline no dispositivo"
+              >
                 Calculado offline no dispositivo
               </span>
             ) : null}
@@ -216,85 +357,34 @@ export function ResultScreen({
         </div>
       </Card>
 
-      {/* Porque este resultado? — full narrative explanation */}
+      {/* 10. explicacao_narrativa */}
       {narrativaTexto ? (
         <Card className="rounded-2xl p-5 shadow-sm">
           <div className="flex items-center gap-2">
             <Lightbulb className="size-4.5 shrink-0 text-primary" aria-hidden />
             <h3 className="text-base font-semibold text-foreground">Porque este resultado?</h3>
           </div>
-          <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground text-pretty">
-            {narrativaTexto}
-          </p>
+          <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground text-pretty">{narrativaTexto}</p>
         </Card>
       ) : null}
 
-      {/* Janela terapêutica — tolerante a registos antigos (marcos null esconde a régua) */}
-      {janela ? (
-        <Card className="rounded-2xl p-5 shadow-sm">
-          <h3 className="text-base font-semibold text-foreground">Janela terapêutica</h3>
-          {janela.mensagem ? (
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground text-pretty">
-              {janela.mensagem}
-            </p>
-          ) : null}
-          {marcos ? (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {Array.isArray(marcos.cruzados)
-                ? marcos.cruzados.map((m: any, idx: number) => (
-                    <span
-                      key={`${m?.minuto ?? idx}`}
-                      className="inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground"
-                    >
-                      ✓ {m?.rotulo ?? ""}
-                    </span>
-                  ))
-                : null}
-              {marcos.proximo ? (
-                <span className="inline-flex items-center rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground">
-                  Próximo: {marcos.proximo.rotulo}
-                  {typeof marcos.proximo.faltam === "number"
-                    ? ` (faltam ${marcos.proximo.faltam} min)`
-                    : ""}
-                </span>
-              ) : null}
-            </div>
-          ) : null}
-        </Card>
-      ) : null}
-
-      {/* Risco basal — oculto quando pontos === 0 */}
-      {riscoBasal && typeof riscoBasal.pontos === "number" && riscoBasal.pontos > 0 ? (
-        <Card className="rounded-2xl p-5 shadow-sm">
-          <h3 className="text-base font-semibold text-foreground">
-            Risco basal ({riscoBasal.pontos} {riscoBasal.pontos === 1 ? "ponto" : "pontos"})
-          </h3>
-          {Array.isArray(riscoBasal.fatores) && riscoBasal.fatores.length > 0 ? (
-            <p className="mt-2 text-sm text-muted-foreground text-pretty">
-              {riscoBasal.fatores.join(", ")}
-            </p>
-          ) : null}
-        </Card>
-      ) : null}
-
-      {/* Sinais identificados */}
+      {/* 11. fatores_contribuintes */}
       {fatores.length > 0 ? (
         <Card className="rounded-2xl p-4 shadow-sm">
           <p className="text-sm font-medium text-foreground text-pretty">Sinais identificados:</p>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <ul className="mt-2.5 flex flex-wrap gap-2">
             {fatores.map((fator, i) => (
-              <span
+              <li
                 key={`${fator}-${i}`}
                 className="inline-flex items-center rounded-full bg-secondary px-3 py-1.5 text-sm font-medium text-secondary-foreground"
               >
                 {fator}
-              </span>
+              </li>
             ))}
-          </div>
+          </ul>
         </Card>
       ) : null}
 
-      {/* Outros sintomas reportados */}
       {outrosSintomas.length > 0 ? (
         <Card className="rounded-2xl p-4 shadow-sm">
           <p className="text-sm font-medium text-foreground text-pretty">Outros sintomas reportados:</p>
@@ -311,30 +401,40 @@ export function ResultScreen({
         </Card>
       ) : null}
 
-      {/* Disclaimer */}
-      <div className="flex items-start gap-3 rounded-2xl border border-border bg-muted p-4">
-        <Info className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
-        <p className="text-sm leading-relaxed text-muted-foreground text-pretty">{result.disclaimer}</p>
-      </div>
+      {/* 12. risco_basal */}
+      {riscoBasal && typeof riscoBasal.pontos === "number" && riscoBasal.pontos > 0 ? (
+        <Card className="rounded-2xl p-5 shadow-sm">
+          <h3 className="text-base font-semibold text-foreground">Risco basal: {riscoBasal.pontos} pontos</h3>
+          {Array.isArray(riscoBasal.fatores) && riscoBasal.fatores.length > 0 ? (
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+              {riscoBasal.fatores.map((f, idx) => (
+                <li key={`${f}-${idx}`}>{f}</li>
+              ))}
+            </ul>
+          ) : null}
+          {riscoBasal.piso_aplicado ? (
+            <p className="mt-2 text-xs font-medium text-foreground">
+              piso aplicado: {riscoBasal.piso_aplicado}
+            </p>
+          ) : null}
+        </Card>
+      ) : null}
 
-      {/* Report actions */}
+      {/* 13. disclaimer */}
+      {result.disclaimer ? (
+        <div className="flex items-start gap-3 rounded-2xl border border-border bg-muted p-4">
+          <Info className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+          <p className="text-sm leading-relaxed text-muted-foreground text-pretty">{result.disclaimer}</p>
+        </div>
+      ) : null}
+
+      {/* 14. Botão de PDF */}
       <div className="flex items-center gap-3">
-        <Button
-          variant="outline"
-          size="lg"
-          className="flex-1 rounded-full"
-          onClick={handleDownload}
-        >
+        <Button variant="outline" size="lg" className="flex-1 rounded-full" onClick={handleDownload}>
           <FileText data-icon="inline-start" />
           Gerar Relatório
         </Button>
-        <Button
-          variant="outline"
-          size="lg"
-          className="flex-1 rounded-full"
-          onClick={handleShare}
-          disabled={sharing}
-        >
+        <Button variant="outline" size="lg" className="flex-1 rounded-full" onClick={handleShare} disabled={sharing}>
           {canShare ? <Share2 data-icon="inline-start" /> : <Download data-icon="inline-start" />}
           {canShare ? "Partilhar" : "Descarregar PDF"}
         </Button>
