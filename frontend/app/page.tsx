@@ -3,17 +3,16 @@
 import { useCallback, useState, useEffect } from "react"
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
 import {
-  createInitialWizardState,
   submitAssessment,
   type AssessmentResult,
+  type Payload,
   type Screen,
-  type WizardState,
 } from "@/lib/avc"
 import { useHistory } from "@/lib/use-history"
 import { initBackgroundSync } from "@/lib/local-history"
 import { AppHeader } from "@/components/avc/app-header"
 import { WelcomeScreen } from "@/components/avc/welcome-screen"
-import { WizardScreen } from "@/components/avc/wizard-screen"
+import { SinaisScreen } from "@/components/avc/sinais-screen"
 import { LoadingScreen } from "@/components/avc/loading-screen"
 import { ResultScreen } from "@/components/avc/result-screen"
 import { HistoryScreen } from "@/components/avc/history-screen"
@@ -37,7 +36,7 @@ export default function Page() {
   }, [])
   const reduce = useReducedMotion()
   const [screen, setScreen] = useState<Screen>("welcome")
-  const [wizard, setWizard] = useState<WizardState>(createInitialWizardState)
+  const [lastPayload, setLastPayload] = useState<Payload | null>(null)
   const [result, setResult] = useState<AssessmentResult | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [completedOnce, setCompletedOnce] = useState(false)
@@ -45,26 +44,26 @@ export default function Page() {
   const { history, reload } = useHistory()
   const hasHistory = completedOnce || history.length > 0
 
-  const setField = useCallback(<K extends keyof WizardState>(key: K, value: WizardState[K]) => {
-    setWizard((prev) => ({ ...prev, [key]: value }))
-  }, [])
-
-  const runAssessment = useCallback(async () => {
-    setSubmitError(null)
-    setScreen("loading")
-    try {
-      const [res] = await Promise.all([submitAssessment(wizard), delay(MIN_LOADING_MS)])
-      setResult(res)
-      setCompletedOnce(true)
-      setScreen("result")
-      reload()
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Ocorreu um erro inesperado.")
-    }
-  }, [wizard, reload])
+  const runAssessment = useCallback(
+    async (payload: Payload) => {
+      setLastPayload(payload)
+      setSubmitError(null)
+      setScreen("loading")
+      try {
+        const [res] = await Promise.all([submitAssessment(payload), delay(MIN_LOADING_MS)])
+        setResult(res)
+        setCompletedOnce(true)
+        setScreen("result")
+        reload()
+      } catch (err) {
+        setSubmitError(err instanceof Error ? err.message : "Ocorreu um erro inesperado.")
+      }
+    },
+    [reload],
+  )
 
   const startNew = useCallback(() => {
-    setWizard(createInitialWizardState())
+    setLastPayload(null)
     setResult(null)
     setSubmitError(null)
     setScreen("wizard")
@@ -95,7 +94,12 @@ export default function Page() {
           >
             {submitError ? (
               <div className="py-8">
-                <ErrorState message={submitError} onRetry={runAssessment} />
+                <ErrorState
+                  message={submitError}
+                  onRetry={() => {
+                    if (lastPayload) void runAssessment(lastPayload)
+                  }}
+                />
                 <div className="mt-4 text-center">
                   <button
                     type="button"
@@ -112,12 +116,7 @@ export default function Page() {
             ) : screen === "welcome" ? (
               <WelcomeScreen onStart={startNew} onNavigate={navigate} hasHistory={hasHistory} />
             ) : screen === "wizard" ? (
-              <WizardScreen
-                state={wizard}
-                setField={setField}
-                onSubmit={runAssessment}
-                onExit={() => setScreen("welcome")}
-              />
+              <SinaisScreen onSubmit={runAssessment} onExit={() => setScreen("welcome")} />
             ) : screen === "loading" ? (
               <LoadingScreen />
             ) : screen === "result" && result ? (

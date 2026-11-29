@@ -1,35 +1,76 @@
+import { obterDeviceId } from "@/lib/device-id"
+import type { Janela, TipoInicio } from "@/lib/janela-terapeutica"
+import { CAMPOS_ALARME, type CampoAlarme } from "@/lib/sinais-alarme"
+
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? ""
 
 export type Screen = "welcome" | "wizard" | "loading" | "result" | "history" | "dashboard" | "informacao"
 
 export type RiskLevel = "emergencia_fast" | "alto" | "moderado" | "baixo"
-export type AlertSource = "regra_fast" | "modelo_ml"
+export type AlertSource = "regra_fast" | "regra_alarme" | "modelo_ml"
 
-export type BooleanField =
-  // Step 1 - BE-FAST
-  | "face_caida"
-  | "braco_fraco"
-  | "fala_alterada"
-  | "equilibrio_alterado"
-  | "visao_alterada"
-  // Step 2 - heart & circulation
-  | "chest_pain"
-  | "irregular_heartbeat"
-  | "high_blood_pressure"
-  | "chest_discomfort_activity"
-  | "cold_hands_feet"
-  // Step 3 - breathing & energy
-  | "shortness_of_breath"
-  | "fatigue_weakness"
-  | "snoring_sleep_apnea"
-  | "persistent_cough"
-  | "excessive_sweating"
-  // Step 4 - other signs
-  | "dizziness"
-  | "swelling_edema"
-  | "pain_neck_jaw_shoulder_back"
-  | "nausea_vomiting"
-  | "anxiety_feeling_of_doom"
+export const CAMPOS_BEFAST = [
+  "equilibrio_alterado",
+  "visao_alterada",
+  "face_caida",
+  "braco_fraco",
+  "fala_alterada",
+] as const
+
+export const CAMPOS_SINTOMA = [
+  "chest_pain",
+  "shortness_of_breath",
+  "irregular_heartbeat",
+  "fatigue_weakness",
+  "dizziness",
+  "swelling_edema",
+  "pain_neck_jaw_shoulder_back",
+  "excessive_sweating",
+  "persistent_cough",
+  "nausea_vomiting",
+  "chest_discomfort_activity",
+  "cold_hands_feet",
+  "snoring_sleep_apnea",
+  "anxiety_feeling_of_doom",
+] as const
+
+export { CAMPOS_ALARME, type CampoAlarme }
+
+export type CampoBefast = (typeof CAMPOS_BEFAST)[number]
+export type CampoSintoma = (typeof CAMPOS_SINTOMA)[number]
+
+export type Befast = Record<CampoBefast, boolean>
+export type Sintomas = Record<CampoSintoma, boolean>
+
+export interface Historico {
+  pes_hta?: boolean
+  pes_avc_ait?: boolean
+  pes_fibrilacao_atrial?: boolean
+  pes_estenose_carotidea?: boolean
+  pes_anemia_falciforme?: boolean
+  pes_trombopatia?: boolean
+  pes_cardiopatia_isquemica?: boolean
+  pes_dislipidemia?: boolean
+  pes_dm?: boolean
+  pes_hiv?: boolean
+  pes_vdrl?: boolean
+  pes_estenose_renal?: boolean
+  pes_uso_farmacos?: boolean
+  fam_avc_ait?: boolean
+  fam_malformacao_vascular?: boolean
+  tabagismo?: boolean
+  sedentarismo?: boolean
+  excesso_sal?: boolean
+  drogas?: boolean
+  estresse?: boolean
+  alcool?: "baixo" | "medio" | "alto"
+}
+
+export interface TempoInicio {
+  tipo: TipoInicio
+  inicio_iso: string | null
+  ultima_vez_visto_bem_iso: string | null
+}
 
 export type Sexo = "masculino" | "feminino" | "prefiro_nao_dizer"
 
@@ -39,57 +80,20 @@ export const SEXO_OPTIONS: { value: Sexo; label: string }[] = [
   { value: "prefiro_nao_dizer", label: "Prefiro não dizer" },
 ]
 
-export type WizardState = Record<BooleanField, boolean> & {
-  tempo_inicio_sintomas: string
-  age: number | ""
-  sexo: Sexo | ""
-}
-
-export const BEFAST_FIELDS: BooleanField[] = [
-  "face_caida",
-  "braco_fraco",
-  "fala_alterada",
-  "equilibrio_alterado",
-  "visao_alterada",
-]
-
-// Backwards-compatible alias.
-export const FAST_FIELDS = BEFAST_FIELDS
-
-export const TEMPO_OPTIONS = [
-  "Menos de 1 hora",
-  "1-3 horas",
-  "3-6 horas",
-  "Mais de 6 horas",
-  "Não sei",
-] as const
-
-export function createInitialWizardState(): WizardState {
-  return {
-    face_caida: false,
-    braco_fraco: false,
-    fala_alterada: false,
-    equilibrio_alterado: false,
-    visao_alterada: false,
-    chest_pain: false,
-    irregular_heartbeat: false,
-    high_blood_pressure: false,
-    chest_discomfort_activity: false,
-    cold_hands_feet: false,
-    shortness_of_breath: false,
-    fatigue_weakness: false,
-    snoring_sleep_apnea: false,
-    persistent_cough: false,
-    excessive_sweating: false,
-    dizziness: false,
-    swelling_edema: false,
-    pain_neck_jaw_shoulder_back: false,
-    nausea_vomiting: false,
-    anxiety_feeling_of_doom: false,
-    tempo_inicio_sintomas: "",
-    age: "",
-    sexo: "",
-  }
+export interface Payload {
+  modo: "rapida" | "completa"
+  device_id: string
+  befast: Befast
+  tempo_inicio: TempoInicio
+  age: number
+  sexo: Sexo
+  anticoagulante: boolean
+  sangramento_ativo: boolean
+  cefaleia_subita_intensa: boolean
+  perda_consciencia: boolean
+  convulsao: boolean
+  sintomas?: Sintomas
+  historico?: Historico
 }
 
 export interface EmergenciaContacto {
@@ -97,6 +101,18 @@ export interface EmergenciaContacto {
   servico: "CISP" | "INEMA" | string
   motivo: string
   prioridade: "critica" | "alta" | "media"
+}
+
+export interface RiscoBasal {
+  pontos: number
+  fatores: string[]
+  piso_aplicado: "alto" | "moderado" | null
+}
+
+export interface SinaisAlarmeResult {
+  positivo: boolean
+  presentes: string[]
+  nota: string | null
 }
 
 export interface AssessmentResult {
@@ -110,6 +126,12 @@ export interface AssessmentResult {
   sintomas_adicionais: string[]
   explicacao_narrativa: string
   emergencia_contacto: EmergenciaContacto | null
+  janela_terapeutica: Janela
+  risco_basal: RiscoBasal
+  sinais_alarme: SinaisAlarmeResult
+  tags: string[]
+  aviso_terapeutico: string | null
+  aviso_pediatrico: string | null
   // When computed locally (no network) this flag will be set to true.
   calculado_offline?: boolean
 }
@@ -169,29 +191,21 @@ export function getRiskConfig(level: RiskLevel | string): RiskConfig {
   return RISK_CONFIG[level as RiskLevel] ?? RISK_CONFIG.baixo
 }
 
-export function buildPayload(state: WizardState) {
-  const { age, ...rest } = state
-  return {
-    ...rest,
-    age: typeof age === "number" ? age : Number(age),
+export async function submitAssessment(payload: Payload): Promise<AssessmentResult> {
+  const body: Payload = {
+    ...payload,
+    device_id: payload.device_id || obterDeviceId(),
   }
-}
-
-// Attempt to submit to network with a short timeout and fall back to the
-// local predictor. The function also persists every completed assessment to
-// local IndexedDB (see `local-history.ts`) and marks whether the result was
-// calculated offline using `calculado_offline`.
-export async function submitAssessment(state: WizardState): Promise<AssessmentResult> {
-  const payload = buildPayload(state)
 
   // If browser knows it's offline, skip network attempt early.
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     const { preverRiscoLocal } = await import("@/lib/prever-local")
-    const resultado = (await preverRiscoLocal(payload)) as AssessmentResult
+    const resultado = (await preverRiscoLocal(
+      body as unknown as Parameters<typeof preverRiscoLocal>[0],
+    )) as AssessmentResult
     resultado.calculado_offline = true
-    // Save locally as not yet synced.
     const { saveAssessment } = await import("@/lib/local-history")
-    await saveAssessment(resultado, payload, false)
+    await saveAssessment(resultado, body, false)
     return resultado
   }
 
@@ -201,7 +215,7 @@ export async function submitAssessment(state: WizardState): Promise<AssessmentRe
     const res = await fetch(`${API_BASE}/api/avaliar`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(body),
       signal: controller.signal,
     })
 
@@ -210,20 +224,20 @@ export async function submitAssessment(state: WizardState): Promise<AssessmentRe
     }
 
     const result = (await res.json()) as AssessmentResult
-    // Persist server result as already synced.
     const { saveAssessment } = await import("@/lib/local-history")
-    await saveAssessment(result, payload, true)
+    await saveAssessment(result, body, true)
     return result
   } catch (err) {
-    // Network failed or timed out — fall back to local predictor (lazy import).
     try {
       const { preverRiscoLocal } = await import("@/lib/prever-local")
-      const resultado = (await preverRiscoLocal(payload)) as AssessmentResult
+      const resultado = (await preverRiscoLocal(
+        body as unknown as Parameters<typeof preverRiscoLocal>[0],
+      )) as AssessmentResult
       resultado.calculado_offline = true
       const { saveAssessment } = await import("@/lib/local-history")
-      await saveAssessment(resultado, payload, false)
+      await saveAssessment(resultado, body, false)
       return resultado
-    } catch (inner) {
+    } catch {
       throw err instanceof Error ? err : new Error(String(err))
     }
   } finally {
@@ -232,7 +246,7 @@ export async function submitAssessment(state: WizardState): Promise<AssessmentRe
 }
 
 export async function fetchHistory(): Promise<HistoryEntry[]> {
-  const res = await fetch(`${API_BASE}/api/historico`)
+  const res = await fetch(`${API_BASE}/api/historico?device_id=${encodeURIComponent(obterDeviceId())}`)
   if (!res.ok) {
     throw new Error(`Erro do servidor (${res.status})`)
   }
@@ -261,7 +275,7 @@ export async function askAssistant(pergunta: string, timeoutMs = 20000): Promise
     const res = await fetch(`${API_BASE}/api/assistente`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pergunta }),
+      body: JSON.stringify({ pergunta, device_id: obterDeviceId() }),
       signal: controller.signal,
     })
     if (!res.ok) throw new Error(`assistant unavailable (${res.status})`)
