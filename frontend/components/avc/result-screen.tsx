@@ -51,6 +51,14 @@ const JANELA_PRIORIDADE_CLASS: Record<string, string> = {
   investigacao: "border-border bg-muted text-foreground",
 }
 
+function formatarProbabilidade(p: number): string {
+  const bruto = p <= 1 ? p : p / 100
+  if (bruto < 1 && Number(bruto.toFixed(4)) >= 1) {
+    return "99,99%"
+  }
+  return `${(bruto * 100).toFixed(2).replace(".", ",")}%`
+}
+
 type PriorityStyle = { bg: string; fg: string; ring: string; pulse: boolean }
 
 const PRIORITY_STYLE: Record<EmergenciaContacto["prioridade"], PriorityStyle> = {
@@ -332,10 +340,14 @@ export function ResultScreen({
 
           {typeof result.probabilidade === "number" ? (
             pisoAplicado === null ? (
-              <RadialGauge value={result.probabilidade} color={cfg.color} />
+              <RadialGauge
+                value={result.probabilidade}
+                color={cfg.color}
+                label={formatarProbabilidade(result.probabilidade)}
+              />
             ) : (
               <p className="text-xs text-muted-foreground">
-                Probabilidade do modelo: {Math.round(result.probabilidade * 100)}% — risco elevado por histórico
+                Probabilidade do modelo: {formatarProbabilidade(result.probabilidade)} — risco elevado por histórico
               </p>
             )
           ) : null}

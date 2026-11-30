@@ -26,8 +26,8 @@ import { alarmePositivo, notaHemorragica, sinaisPresentes } from "./sinais-alarm
 import { score as scoreModeloXGBoost } from "./stroke-model-export-f32"
 
 // ---- Valores reais extraídos de modelo_final.pkl (exportar_modelo_js.py) ----
-const MEDIA_IDADE = 50.03900426351258
-const DESVIO_IDADE = 21.019447081291176
+const MEDIA_IDADE = 50.03900426351258;
+const DESVIO_IDADE = 21.019447081291176;
 // ------------------------------------------------------------------
 
 // Ordem EXACTA que o modelo espera (confirmar com o output do script -
@@ -49,7 +49,7 @@ const ORDEM_COLUNAS = [
   "cold_hands_feet",
   "snoring_sleep_apnea",
   "anxiety_feeling_of_doom",
-] as const
+] as const;
 
 const INDICE_HBP = ORDEM_COLUNAS.indexOf("high_blood_pressure")
 
@@ -91,8 +91,9 @@ export async function preverLocal(payload: Payload): Promise<AssessmentResult> {
       if (idx === INDICE_HBP) return Math.fround(hbp ? 1 : 0)
       return Math.fround(payload.sintomas?.[col as CampoSintoma] ? 1 : 0)
     })
-    probabilidade = scoreModeloXGBoost(vetor)[1]
-    resultado = probabilidade >= LIMIAR_ALTO ? "alto" : probabilidade >= LIMIAR_MODERADO ? "moderado" : "baixo"
+    const p = Number(scoreModeloXGBoost(vetor)[1].toFixed(4))
+    probabilidade = p
+    resultado = p >= LIMIAR_ALTO ? "alto" : p >= LIMIAR_MODERADO ? "moderado" : "baixo"
     fonte = "modelo_ml"
     fatores = []
   }

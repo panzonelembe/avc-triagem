@@ -70,7 +70,7 @@ def test_narrativa_zona_intermediaria_basal_e_baixo():
         basal_fatores=[],
         basal_pontos=0,
     )
-    assert "Janela dentro da janela de trombólise." in texto_critico
+    assert "Quanto à janela: dentro da janela de trombólise." in texto_critico
     assert janela_critica["mensagem"] not in texto_critico
 
     texto_baixo = narrativa(

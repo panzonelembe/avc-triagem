@@ -55,14 +55,32 @@ O módulo `backend/triagem/historico.py` calcula um escore inteiro aditivo a par
 
 ---
 
-## 4. Limiares de probabilidade (`0,90` e `0,10`)
+## 4. Limiares de probabilidade (`0,90` e `0,10`) e distribuição real
 
 Em `backend/models_ml/predict.py` (e espelho `frontend/lib/prever-local.ts`):
 - `probabilidade >= 0.90` → `"alto"`
 - `probabilidade >= 0.10` → `"moderado"`
 - `probabilidade < 0.10` → `"baixo"`
 
-**Limitação:** estes cortes foram escolhidos como faixas conservadoras de triagem (ampla zona intermediária entre `0,10` e `0,90` onde a narrativa explicita que o modelo não é conclusivo), **não** tendo sido calibrados ou validados em coorte clínica prospectiva.
+Percentis medidos sobre as 70 000 linhas do dataset (`backend/models_ml/distribuicao_probabilidade.py`):
+
+| Estatística | Valor |
+| --- | --- |
+| Mínimo | `0,000000` |
+| p10 | `0,000752` |
+| p25 | `0,095051` |
+| p50 | `0,983167` |
+| p75 | `0,999843` |
+| p90 | `0,999995` |
+| p99 | `1,000000` |
+| Máximo | `1,000000` |
+
+- **Proporções acima dos cortes:** `> 0,10` = `74,71%` · `> 0,50` = `64,94%` · `> 0,90` = `54,91%`.
+- **Distribuição resultante:** `25,3%` baixo · `~19,8%` moderado · `54,9%` alto.
+- **Justificativa:** `LIMIAR_MODERADO = 0,10` coincide com o p25; `LIMIAR_ALTO = 0,90` fica entre o p50 e o p55. Ambos separam faixas com massa real, sem esvaziar a faixa intermediária.
+- **Origem:** a separação perfeita em `Stroke Risk (%) >= 50` no dataset sintético satura o logit nos extremos, o que empurra os percentis para as bordas.
+- **Limitação:** a probabilidade devolvida é um escore de separação, não risco calibrado; valores nos extremos não devem ser lidos como probabilidade absoluta de AVC.
+- **Trabalho futuro:** calibração isotônica ou de Platt, levando em conta a dificuldade de espelhar o calibrador no caminho offline em JavaScript.
 
 ---
 

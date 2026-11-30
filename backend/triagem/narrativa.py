@@ -76,7 +76,7 @@ def narrativa(
             "que só eleva o piso e nunca reduz."
         )
 
-    partes.append(f"Janela {ROTULO_JANELA[janela['estado']]}.")
+    partes.append(f"Quanto à janela: {ROTULO_JANELA[janela['estado']]}.")
     if janela.get("aviso"):
         partes.append(janela["aviso"])
 

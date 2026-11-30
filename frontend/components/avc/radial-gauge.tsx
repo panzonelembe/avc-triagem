@@ -7,10 +7,12 @@ export function RadialGauge({
   value,
   color,
   size = 160,
+  label,
 }: {
   value: number // 0..1 or 0..100
   color: string
   size?: number
+  label?: string
 }) {
   const reduce = useReducedMotion()
   const pct = value <= 1 ? value * 100 : value
@@ -61,7 +63,9 @@ export function RadialGauge({
         />
       </svg>
       <div className="absolute flex flex-col items-center">
-        <span className="text-3xl font-semibold tabular-nums text-foreground">{display}%</span>
+        <span className={label ? "text-2xl font-semibold tabular-nums text-foreground" : "text-3xl font-semibold tabular-nums text-foreground"}>
+          {label ?? `${display}%`}
+        </span>
         <span className="text-xs text-muted-foreground">probabilidade</span>
       </div>
     </div>

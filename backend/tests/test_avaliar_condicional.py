@@ -488,7 +488,7 @@ def test_caso_so_de_alarme_usa_narrativa_alarme(client):
     narrativa = corpo["explicacao_narrativa"]
     assert "regra de alarme" in narrativa
     assert "critério clínico BE-FAST" not in narrativa
-    assert "Janela " in narrativa
+    assert "Quanto à janela:" in narrativa
 
     sinais_alarme = corpo["sinais_alarme"]
     assert sinais_alarme["presentes"] == ["cefaleia súbita e intensa"]

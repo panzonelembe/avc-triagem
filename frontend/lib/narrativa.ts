@@ -71,7 +71,7 @@ export function narrativa(
     )
   }
 
-  partes.push(`Janela ${ROTULO_JANELA[janela.estado] ?? janela.estado}.`)
+  partes.push(`Quanto à janela: ${ROTULO_JANELA[janela.estado] ?? janela.estado}.`)
   if (janela.aviso) {
     partes.push(janela.aviso)
   }
