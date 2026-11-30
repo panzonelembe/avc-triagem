@@ -1,2 +1,2 @@
 pytest
-
+m2cgen==0.10.0

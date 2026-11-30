@@ -232,10 +232,8 @@ export function ResultScreen({
       } else {
         doc.save(name)
       }
-    } catch (err) {
-      if (!(err instanceof DOMException && err.name === "AbortError")) {
-        console.log("[v0] share failed, falling back to download:", err)
-      }
+    } catch {
+      // AbortError ou falha na partilha — descarregamento já tratado acima
     } finally {
       setSharing(false)
     }

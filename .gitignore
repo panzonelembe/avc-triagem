@@ -71,3 +71,11 @@ desktop.ini
 # =====================================
 *.pem
 *.key
+
+# =====================================
+# PWA BUILD ARTIFACTS
+# =====================================
+frontend/public/sw.js
+frontend/public/workbox-*.js
+frontend/public/fallback-*.js
+frontend/public/swe-worker-*.js

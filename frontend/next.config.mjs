@@ -6,9 +6,6 @@ const nextConfig = {
     const backendOrigin = process.env.BACKEND_API_ORIGIN ?? 'http://127.0.0.1:5000'
     return [{ source: '/api/:path*', destination: `${backendOrigin}/api/:path*` }]
   },
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   images: {
     unoptimized: true,
   },
