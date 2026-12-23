@@ -1,7 +1,7 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Inter } from 'next/font/google'
-import { InstallPrompt } from '@/components/avc/install-prompt'
+import { SCRIPT_CAPTURA_INSTALACAO } from '@/lib/instalacao'
 import './globals.css'
 
 const inter = Inter({
@@ -23,12 +23,21 @@ export const metadata: Metadata = {
     ],
     apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
+  // iPhone/iPad: "Adicionar ao ecrã principal" abre em ecrã inteiro, com este nome.
+  appleWebApp: {
+    capable: true,
+    title: 'CuidaAVC',
+    statusBarStyle: 'default',
+  },
 }
 
 export const viewport: Viewport = {
   colorScheme: 'light',
   themeColor: '#0F3D3E',
   userScalable: true,
+  // Instalada no iPhone, a app ocupa o ecrã todo; as margens seguras (entalhe,
+  // barra inferior) são respeitadas em globals.css e nos rodapés fixos.
+  viewportFit: 'cover',
 }
 
 export default function RootLayout({
@@ -38,9 +47,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt" className={`light ${inter.variable}`}>
+      <head>
+        {/* Guarda o pedido de instalação do navegador antes de o React arrancar. */}
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_CAPTURA_INSTALACAO }} />
+      </head>
       <body className="bg-background font-sans antialiased">
         {children}
-        <InstallPrompt />
         {/* Só existe na Vercel; noutro alojamento (ex.: Render) o script dá 404. */}
         {process.env.NODE_ENV === 'production' && process.env.VERCEL === '1' && <Analytics />}
       </body>

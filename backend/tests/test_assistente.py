@@ -194,3 +194,11 @@ def test_conhecimento_usa_as_constantes_reais_da_triagem():
         assert f"{contacto['numero']} ({contacto['servico']})" in CONHECIMENTO_APP
     assert "pes_" not in CONHECIMENTO_APP  # só rótulos legíveis, nunca nomes internos
     assert CONHECIMENTO_APP in assistente.SYSTEM_PROMPT
+
+
+def test_conhecimento_explica_como_instalar_a_app():
+    # Perguntas como "como instalo a app no iPhone?" têm de ter resposta fiel.
+    assert "## Instalar a app" in CONHECIMENTO_APP
+    assert "Adicionar ao ecrã principal" in CONHECIMENTO_APP
+    assert "Adicionar à Dock" in CONHECIMENTO_APP
+    assert "https" in CONHECIMENTO_APP

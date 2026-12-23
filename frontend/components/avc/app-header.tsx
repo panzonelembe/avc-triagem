@@ -4,6 +4,7 @@ import { Activity, BookOpen, CircleQuestionMark, History, LayoutDashboard } from
 import type { Screen } from "@/lib/avc"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { BotaoInstalar } from "@/components/avc/instalar-app"
 
 const NAV: { screen: Screen; label: string; guia: string; icon: typeof History }[] = [
   { screen: "history", label: "Histórico", guia: "topo-historico", icon: History },
@@ -46,7 +47,7 @@ export function AppHeader({
         </span>
       </button>
 
-      <nav className="flex items-center gap-1" aria-label="Navegação principal">
+      <nav className="flex items-center gap-0.5 sm:gap-1" aria-label="Navegação principal">
         {showNav
           ? NAV.map(({ screen, label, guia, icon: Icon }) => (
               <Button
@@ -64,6 +65,8 @@ export function AppHeader({
               </Button>
             ))
           : null}
+        {/* Desaparece sozinho quando já está a correr como app instalada. */}
+        <BotaoInstalar />
         {onAbrirGuia ? (
           <Button
             data-guia="topo-guia"

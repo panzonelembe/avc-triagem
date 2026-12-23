@@ -228,7 +228,11 @@ export function GuiaRapido({ ecra, onFechar }: { ecra: Screen; onFechar: () => v
         tabIndex={-1}
         className={cn(
           "absolute inset-x-0 mx-auto flex w-[min(92vw,24rem)] flex-col gap-3 rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-2xl outline-none",
-          destaque === null ? "top-1/2 -translate-y-1/2" : cartaoEmCima ? "top-3" : "bottom-3",
+          destaque === null
+            ? "top-1/2 -translate-y-1/2"
+            : cartaoEmCima
+              ? "top-[calc(0.75rem+env(safe-area-inset-top))]"
+              : "bottom-[calc(0.75rem+env(safe-area-inset-bottom))]",
         )}
       >
         <div className="flex items-center justify-between gap-2">

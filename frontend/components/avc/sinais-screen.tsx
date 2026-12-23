@@ -963,7 +963,7 @@ export function SinaisScreen({
 
       {/* Navegação — fixa no fundo do ecrã: com um "Sim" lá em cima, o botão
           de emergência fica logo à mão, sem ter de descer o formulário. */}
-      <div data-guia="form-enviar" className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-2 border-t border-border bg-background/95 px-4 pb-4 pt-3 backdrop-blur sm:-mx-6 sm:px-6">
+      <div data-guia="form-enviar" className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-2 border-t border-border bg-background/95 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:-mx-6 sm:px-6">
         <div className="flex items-center gap-3">
           <Button variant="outline" size="lg" className="rounded-full" onClick={sair}>
             <ArrowLeft data-icon="inline-start" />

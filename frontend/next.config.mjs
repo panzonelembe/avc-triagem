@@ -23,6 +23,18 @@ export default withPWA({
   fallbacks: {
     document: '/',
   },
+  // Tudo o que está em public/ é descarregado na primeira visita para a app
+  // funcionar offline. Ficam de fora ficheiros grandes que a app não usa
+  // (≈2,3 MB) e as imagens que só a janela de instalação mostra.
+  publicExcludes: [
+    '!noprecache/**/*',
+    '!_logo-master.png',
+    '!logo-dark.png',
+    '!icon-192x192.png',
+    '!icon-512x512.png',
+    '!placeholder*',
+    '!screenshots/**/*',
+  ],
   workboxOptions: {
     navigateFallback: '/',
     navigateFallbackDenylist: [/api\//],

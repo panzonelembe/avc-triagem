@@ -104,6 +104,11 @@ export interface FaqPair {
 
 export const FAQ: FaqPair[] = [
   {
+    pergunta: "Como instalo a CuidaAVC no telemóvel ou no computador?",
+    resposta:
+      "Toque em «Instalar» no topo da app: onde o navegador permite (Chrome, Edge, Samsung Internet), abre logo a janela de instalação; nos outros mostra os passos certos. No iPhone e iPad: Partilhar → «Adicionar ao ecrã principal». No Mac com Safari: Ficheiro → «Adicionar à Dock». Depois de instalada, abre como uma app e funciona sem internet.",
+  },
+  {
     pergunta: "O que é um AVC?",
     resposta:
       "Um AVC (Acidente Vascular Cerebral) acontece quando o sangue deixa de chegar corretamente a uma parte do cérebro, por bloqueio ou hemorragia. Sem oxigénio, as células cerebrais começam a morrer em minutos, por isso é uma emergência médica.",

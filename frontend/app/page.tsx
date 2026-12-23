@@ -26,8 +26,20 @@ import { InformacaoScreen } from "@/components/avc/informacao-screen"
 import { ErrorState } from "@/components/avc/states"
 import { GuiaRapido } from "@/components/avc/guia-rapido"
 import { ecraTemGuia, guiaJaVisto } from "@/lib/guia"
+import { AvisoInstalar } from "@/components/avc/instalar-app"
 
 const MIN_LOADING_MS = 1800
+
+/**
+ * Atalhos da app instalada (manifest.ts → shortcuts): carregar sem soltar no
+ * ícone abre "/?ecra=…" diretamente no ecrã pedido.
+ */
+const ATALHOS: Record<string, Screen> = {
+  avaliacao: "wizard",
+  historico: "history",
+  painel: "dashboard",
+  informacao: "informacao",
+}
 const contactoEmergencia = obterNumeroEmergencia("emergencia_fast")
 
 function delay(ms: number) {
@@ -96,6 +108,15 @@ export default function Page() {
 
   const navigate = useCallback((s: Screen) => setScreen(s), [])
 
+  useEffect(() => {
+    const destino = ATALHOS[new URLSearchParams(window.location.search).get("ecra") ?? ""]
+    if (!destino) return
+    // Limpa o endereço: recarregar a página não deve voltar a saltar de ecrã.
+    window.history.replaceState(window.history.state, "", window.location.pathname)
+    if (destino === "wizard") startNew()
+    else setScreen(destino)
+  }, [startNew])
+
   const showNav = screen !== "welcome" && screen !== "loading"
   const guiaDisponivel = !submitError && ecraTemGuia(screen)
   const abrirGuia = useCallback(() => setGuiaAberto(true), [])
@@ -116,6 +137,8 @@ export default function Page() {
         guiaNovo={guiaNovo}
       />
       {guiaAberto && guiaDisponivel ? <GuiaRapido ecra={screen} onFechar={fecharGuia} /> : null}
+      {/* Só no ecrã inicial: durante a triagem taparia o botão de enviar. */}
+      <AvisoInstalar permitido={screen === "welcome" && !submitError && !guiaAberto} />
 
       <div className="flex-1">
         <AnimatePresence mode="wait">

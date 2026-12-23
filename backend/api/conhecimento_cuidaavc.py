@@ -139,6 +139,23 @@ envia-o; "Nova Avaliação" recomeça.
 marcado "Calculado offline no dispositivo"; sincroniza quando a rede volta.
 - Não pede nome nem contacto. As avaliações ficam associadas a um \
 identificador anónimo do dispositivo.
-- A app pode ser instalada no telemóvel (botão "Instalar").
 - É uma ferramenta de apoio à triagem: não substitui médico nem diagnóstico.
+
+## Instalar a app (telemóvel ou computador)
+- Botão "Instalar" (ícone de transferir) no topo de todos os ecrãs; desaparece \
+quando a app já está instalada. No ecrã inicial pode aparecer um aviso \
+"Instale a CuidaAVC".
+- Chrome, Edge, Samsung Internet e Opera: o botão abre logo a janela de \
+instalação do navegador.
+- iPhone/iPad: Partilhar (no iOS 26, primeiro ⋯ junto ao endereço) → \
+"Adicionar ao ecrã principal" → "Adicionar".
+- Android sem janela automática: menu ⋮ → "Instalar app" ou "Adicionar ao \
+ecrã principal". Samsung Internet: menu ☰ → "Adicionar página a" → "Ecrã inicial".
+- Computador: ícone de instalar na barra de endereço do Chrome ou do Edge. \
+Mac com Safari: Ficheiro → "Adicionar à Dock". O Firefox no computador ainda \
+não instala apps: usar Chrome, Edge ou Safari.
+- Dentro do Instagram, Facebook ou outra app: abrir primeiro no navegador.
+- Só instala a partir de um endereço seguro (https). Depois de instalada abre \
+em ecrã inteiro, tem atalhos (Nova avaliação, Histórico, Informação) ao \
+carregar sem soltar no ícone, e funciona sem internet.
 """

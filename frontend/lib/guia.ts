@@ -19,6 +19,7 @@ const GUIA_TOPO: PassoGuia[] = [
   { alvo: "topo-historico", titulo: "Ícone do relógio: Histórico", texto: "Abre a lista das avaliações feitas neste telemóvel." },
   { alvo: "topo-painel", titulo: "Ícone da grelha: Painel", texto: "Mostra estatísticas das avaliações deste dispositivo." },
   { alvo: "topo-informacao", titulo: "Ícone do livro: Informação", texto: "Temas sobre AVC e um assistente para tirar dúvidas." },
+  { alvo: "topo-instalar", titulo: "Instalar a app", texto: "Põe a CuidaAVC no ecrã principal do telemóvel ou no computador. Abre como uma app e funciona sem internet." },
   { alvo: "topo-guia", titulo: "Guia rápido", texto: "Toque neste ícone em qualquer ecrã para rever esta explicação." },
 ]
 
@@ -43,6 +44,7 @@ const GUIA_ECRA: Record<Screen, PassoGuia[]> = {
       titulo: "Rápido e confidencial",
       texto: "Não pede nome nem contacto. A triagem funciona mesmo sem internet.",
     },
+    { alvo: "topo-instalar", titulo: "Instalar a app", texto: "Põe a CuidaAVC no ecrã principal do telemóvel ou no computador. Abre como uma app e funciona sem internet." },
     { alvo: "topo-guia", titulo: "Guia rápido", texto: "Toque neste ícone em qualquer ecrã para rever esta explicação." },
   ],
   wizard: [
