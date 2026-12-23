@@ -580,3 +580,115 @@ def test_historico_limite_acima_de_200_e_truncado_para_200(client):
         res = client.get(f"/api/historico?device_id={uid}&limite=999")
         assert res.status_code == 200
         mock_listar.assert_called_once_with(mock_conn, device_id=uid, limite=200)
+
+
+# ---- Emergência rápida sem atrito: basta um "Sim" ----------------------------
+
+
+def _cursor_que_captura_insert():
+    mock_conn = MagicMock()
+    mock_cursor = MagicMock()
+    mock_cursor.fetchone.return_value = {"id": 777}
+    mock_conn.cursor.return_value.__enter__.return_value = mock_cursor
+    mock_conn_cm = MagicMock()
+    mock_conn_cm.__enter__.return_value = mock_conn
+    mock_conn_cm.__exit__.return_value = None
+    return mock_conn_cm, mock_cursor
+
+
+def _payload_um_sinal_resto_nulo():
+    """Só 'face_caida' = Sim; todo o resto em branco/nulo."""
+    return {
+        "device_id": "11111111-1111-4111-8111-111111111111",
+        "modo": "rapida",
+        "befast": {
+            "equilibrio_alterado": None,
+            "visao_alterada": None,
+            "face_caida": True,
+            "braco_fraco": None,
+            "fala_alterada": None,
+        },
+        "tempo_inicio": None,
+        "age": None,
+        "sexo": None,
+        "anticoagulante": None,
+        "sangramento_ativo": None,
+        "cefaleia_subita_intensa": None,
+        "perda_consciencia": None,
+        "convulsao": None,
+    }
+
+
+def test_emergencia_rapida_com_um_sinal_e_resto_nulo_devolve_201(client):
+    mock_conn_cm, mock_cursor = _cursor_que_captura_insert()
+    with patch("api.routes.prever_risco") as mock_ml, patch("api.routes.conexao", return_value=mock_conn_cm):
+        res = client.post("/api/avaliar", json=_payload_um_sinal_resto_nulo())
+
+    assert res.status_code == 201, res.get_json()
+    corpo = res.get_json()
+    assert corpo["resultado_risco"] == "emergencia_fast"
+    assert corpo["fonte_alerta"] == "regra_fast"
+    assert corpo["emergencia_contacto"]["numero"] == "111"
+    assert corpo["janela_terapeutica"]["estado"] == "indeterminado"
+    assert corpo["aviso_pediatrico"] is None
+    assert corpo["aviso_terapeutico"] is None
+    assert corpo["tags"] == []
+    mock_ml.assert_not_called()
+
+    # Na BD: sinais em branco gravados como False (colunas NOT NULL), idade e
+    # hora não informadas como NULL.
+    sql, valores = mock_cursor.execute.call_args[0]
+    colunas = sql.split("(", 1)[1].split(")", 1)[0].split(", ")
+    gravado = dict(zip(colunas, valores))
+    assert gravado["face_caida"] is True
+    assert gravado["braco_fraco"] is False
+    assert gravado["anticoagulante"] is False
+    assert gravado["convulsao"] is False
+    assert gravado["age"] is None
+    assert gravado["sexo"] is None
+    assert gravado["tempo_inicio_tipo"] is None
+    assert gravado["janela_estado"] == "indeterminado"
+
+
+def test_emergencia_rapida_so_alarme_sem_contexto_devolve_201(client):
+    payload = _payload_um_sinal_resto_nulo()
+    payload["befast"]["face_caida"] = None
+    payload["perda_consciencia"] = True
+    mock_conn_cm, _ = _cursor_que_captura_insert()
+    with patch("api.routes.conexao", return_value=mock_conn_cm):
+        res = client.post("/api/avaliar", json=payload)
+    assert res.status_code == 201, res.get_json()
+    assert res.get_json()["fonte_alerta"] == "regra_alarme"
+
+
+def test_emergencia_com_idade_invalida_continua_400(client):
+    payload = _payload_um_sinal_resto_nulo()
+    payload["age"] = 200
+    res = client.post("/api/avaliar", json=payload)
+    assert res.status_code == 400
+    assert "age" in res.get_json()["erro"]
+
+
+def test_sem_sinal_urgente_continua_a_exigir_idade_sexo_e_hora(client):
+    for campo in ("age", "sexo", "tempo_inicio"):
+        payload = _payload_completo(**{campo: None})
+        res = client.post("/api/avaliar", json=payload)
+        assert res.status_code == 400, campo
+
+
+def test_sem_sinal_urgente_befast_em_branco_devolve_400(client):
+    payload = _payload_completo()
+    payload["befast"] = {**payload["befast"], "fala_alterada": None}
+    res = client.post("/api/avaliar", json=payload)
+    assert res.status_code == 400
+    assert "BE-FAST em falta" in res.get_json()["erro"]
+
+
+def test_convulsao_ou_perda_consciencia_isoladas_nao_marcam_suspeita_hemorragica(client):
+    mock_conn_cm, _ = _cursor_que_captura_insert()
+    for campo in ("convulsao", "perda_consciencia"):
+        with patch("api.routes.conexao", return_value=mock_conn_cm):
+            res = client.post("/api/avaliar", json=_payload_rapido(**{campo: True}))
+        corpo = res.get_json()
+        assert corpo["resultado_risco"] == "emergencia_fast"
+        assert "suspeita_hemorragica" not in corpo["tags"], campo

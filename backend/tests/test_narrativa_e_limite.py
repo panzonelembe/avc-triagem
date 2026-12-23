@@ -70,8 +70,22 @@ def test_narrativa_zona_intermediaria_basal_e_baixo():
         basal_fatores=[],
         basal_pontos=0,
     )
-    assert "Quanto à janela: dentro da janela de trombólise." in texto_critico
+    # Moderado/baixo não têm sinais agudos: a narrativa não fala em trombólise.
+    assert "Quanto à janela: sem sinais BE-FAST nem de alarme" in texto_critico
+    assert "trombólise" not in texto_critico
     assert janela_critica["mensagem"] not in texto_critico
+
+    texto_emergencia = narrativa(
+        fonte="regra_fast",
+        resultado="emergencia_fast",
+        fatores=["Rosto caído/assimétrico (Face)"],
+        direcoes=None,
+        probabilidade=None,
+        janela=janela_critica,
+        basal_fatores=[],
+        basal_pontos=0,
+    )
+    assert "Quanto à janela: dentro da janela de trombólise." in texto_emergencia
 
     texto_baixo = narrativa(
         fonte="modelo_ml",

@@ -18,6 +18,7 @@ function HistoryItem({ entry, index }: { entry: HistoryEntry; index: number }) {
 
   return (
     <motion.div
+      data-guia={index === 0 ? "hist-item" : undefined}
       initial={reduce ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, delay: reduce ? 0 : index * 0.06 }}
@@ -50,7 +51,7 @@ function HistoryItem({ entry, index }: { entry: HistoryEntry; index: number }) {
               </span>
               <span className="flex items-center gap-1.5">
                 <User className="size-3.5" aria-hidden />
-                {entry.age} anos
+                {entry.age === null || entry.age === undefined ? "Idade não informada" : `${entry.age} anos`}
               </span>
               <span className="flex items-center gap-1.5">
                 {isML ? <BrainCog className="size-3.5" aria-hidden /> : <ShieldAlert className="size-3.5" aria-hidden />}
@@ -108,7 +109,9 @@ export function HistoryScreen({ onStart }: { onStart: () => void }) {
       ) : error ? (
         <ErrorState message={error.message} onRetry={reload} />
       ) : !hasHistory ? (
-        <EmptyState onStart={onStart} />
+        <div data-guia="hist-vazio">
+          <EmptyState onStart={onStart} />
+        </div>
       ) : (
         <div className="flex flex-col gap-3">
           {history.map((entry, i) => (

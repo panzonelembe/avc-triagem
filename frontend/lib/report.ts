@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf"
 import { type AssessmentResult, getRiskConfig } from "@/lib/avc"
+import { inicioRegistadoNeutro, janelaAplicavel } from "@/lib/janela-terapeutica"
 
 const PRIORIDADE_LABEL: Record<string, string> = {
   critica: "Crítica",
@@ -128,12 +129,24 @@ export function buildReportDoc(result: AssessmentResult): jsPDF {
   paragraph(result.mensagem ?? "")
 
   // ---- Janela terapêutica ----
-  if (result.janela_terapeutica?.mensagem) {
+  // Em baixo/moderado não há sinais agudos: só se regista a hora, sem
+  // falar em trombólise/trombectomia (seria contraditório).
+  if (result.janela_terapeutica?.mensagem && janelaAplicavel(result.resultado_risco)) {
     y += 8
     sectionHeading("Janela terapêutica")
     paragraph(result.janela_terapeutica.mensagem)
     if (result.janela_terapeutica.aviso) {
       paragraph(result.janela_terapeutica.aviso, MUTED, 10, 14)
+    }
+  } else {
+    const inicioNeutro = inicioRegistadoNeutro(result.janela_terapeutica ?? null)
+    if (inicioNeutro) {
+      y += 8
+      sectionHeading("Hora de início")
+      paragraph(inicioNeutro)
+      if (result.janela_terapeutica?.aviso) {
+        paragraph(result.janela_terapeutica.aviso, MUTED, 10, 14)
+      }
     }
   }
 

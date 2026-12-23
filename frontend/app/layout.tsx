@@ -41,7 +41,8 @@ export default function RootLayout({
       <body className="bg-background font-sans antialiased">
         {children}
         <InstallPrompt />
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+        {/* Só existe na Vercel; noutro alojamento (ex.: Render) o script dá 404. */}
+        {process.env.NODE_ENV === 'production' && process.env.VERCEL === '1' && <Analytics />}
       </body>
     </html>
   )

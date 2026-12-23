@@ -3,7 +3,8 @@ import withPWA from '@ducanh2912/next-pwa'
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   async rewrites() {
-    const backendOrigin = process.env.BACKEND_API_ORIGIN ?? 'http://127.0.0.1:5000'
+    // Sem barra final: "https://api.exemplo.com/" daria "//api" no destino.
+    const backendOrigin = (process.env.BACKEND_API_ORIGIN || 'http://127.0.0.1:5000').replace(/\/+$/, '')
     return [{ source: '/api/:path*', destination: `${backendOrigin}/api/:path*` }]
   },
   images: {

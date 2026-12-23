@@ -114,7 +114,11 @@ export function DashboardScreen({
     }))
 
     // Faixa etária (mínimo 5)
-    const validAges = history.map((h) => Number(h.age)).filter((n) => Number.isFinite(n) && n >= 0)
+    // Idade não informada (emergência rápida) fica fora: Number(null) daria 0.
+    const validAges = history
+      .filter((h) => h.age !== null && h.age !== undefined)
+      .map((h) => Number(h.age))
+      .filter((n) => Number.isFinite(n) && n >= 0)
     const ageMap: Record<(typeof AGE_BINS)[number], number> = {
       "0–17": 0,
       "18–39": 0,
@@ -195,7 +199,10 @@ export function DashboardScreen({
 
   if (stats.total === 0) {
     return (
-      <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-border bg-card px-6 py-14 text-center shadow-sm">
+      <div
+        data-guia="painel-vazio"
+        className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-border bg-card px-6 py-14 text-center shadow-sm"
+      >
         <p className="text-base font-medium text-foreground">Nenhuma triagem registada ainda</p>
         <Button onClick={onStart}>Iniciar triagem</Button>
       </div>
@@ -205,7 +212,7 @@ export function DashboardScreen({
   return (
     <div className="flex flex-col gap-5 py-4">
       {/* Cabeçalho */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div data-guia="painel-resumo" className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h2 className="text-2xl font-semibold tracking-tight text-foreground">
             Dados deste dispositivo
@@ -247,7 +254,7 @@ export function DashboardScreen({
       </div>
 
       {/* Contadores (sempre visíveis com N >= 1) */}
-      <div className="grid grid-cols-2 gap-3">
+      <div data-guia="painel-contadores" className="grid grid-cols-2 gap-3">
         <Card className="rounded-2xl shadow-sm">
           <CardContent className="flex items-center gap-3 p-4">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
@@ -278,7 +285,7 @@ export function DashboardScreen({
       </div>
 
       {/* Resultado por nível de risco (mínimo 5) */}
-      <Card className="rounded-2xl shadow-sm">
+      <Card data-guia="painel-niveis" className="rounded-2xl shadow-sm">
         <CardHeader>
           <CardTitle>Resultado por nível de risco</CardTitle>
           <CardDescription>Distribuição dos resultados registados neste dispositivo</CardDescription>
@@ -310,7 +317,7 @@ export function DashboardScreen({
       </Card>
 
       {/* Faixa etária (mínimo 5) */}
-      <Card className="rounded-2xl shadow-sm">
+      <Card data-guia="painel-idade" className="rounded-2xl shadow-sm">
         <CardHeader>
           <CardTitle>Faixa etária (a idade entra no modelo)</CardTitle>
         </CardHeader>
@@ -341,7 +348,7 @@ export function DashboardScreen({
       </Card>
 
       {/* Sexo (mínimo 8) */}
-      <Card className="rounded-2xl shadow-sm">
+      <Card data-guia="painel-sexo" className="rounded-2xl shadow-sm">
         <CardHeader>
           <CardTitle>Sexo — descritivo, não entra no modelo</CardTitle>
         </CardHeader>
@@ -383,7 +390,7 @@ export function DashboardScreen({
       </Card>
 
       {/* Últimos registros (substitui área temporal) */}
-      <Card className="rounded-2xl shadow-sm">
+      <Card data-guia="painel-recentes" className="rounded-2xl shadow-sm">
         <CardHeader>
           <CardTitle>Últimos registos</CardTitle>
           <CardDescription>As 5 triagens mais recentes deste dispositivo</CardDescription>

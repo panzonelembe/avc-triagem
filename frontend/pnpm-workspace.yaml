@@ -1,4 +1,10 @@
+# Scripts de instalação de dependências. Sem uma decisão explícita, o pnpm
+# recusa a instalação limpa (ERR_PNPM_IGNORED_BUILDS) e o build no Render falha.
+# Nenhum destes scripts é necessário:
+#  - sharp: traz binários pré-compilados; além disso as imagens usam `unoptimized`.
+#  - core-js: o script só mostra uma mensagem.
+#  - msw: só copia um service worker de testes, não usado em produção.
 allowBuilds:
-  core-js: set this to true or false
-  msw: set this to true or false
-  sharp: set this to true or false
+  core-js: false
+  msw: false
+  sharp: false

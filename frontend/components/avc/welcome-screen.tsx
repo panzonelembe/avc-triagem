@@ -61,6 +61,7 @@ export function WelcomeScreen({
         className="flex w-full max-w-xs flex-col items-center gap-4"
       >
         <Button
+          data-guia="inicio-comecar"
           size="lg"
           className="group h-13 w-full rounded-full text-base shadow-sm transition-transform hover:scale-[1.02] active:scale-[0.99]"
           onClick={onStart}
@@ -69,7 +70,7 @@ export function WelcomeScreen({
           <ArrowRight data-icon="inline-end" className="transition-transform group-hover:translate-x-0.5" />
         </Button>
 
-        <div className="flex flex-wrap items-center justify-center gap-2">
+        <div data-guia="inicio-atalhos" className="flex flex-wrap items-center justify-center gap-2">
           {hasHistory ? (
             <>
               <Button variant="ghost" size="sm" className="rounded-full text-muted-foreground" onClick={() => onNavigate("history")}>
@@ -90,6 +91,7 @@ export function WelcomeScreen({
       </motion.div>
 
       <motion.div
+        data-guia="inicio-garantias"
         initial={reduce ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.6, delay: 0.35 }}

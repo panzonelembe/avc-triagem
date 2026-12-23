@@ -1,6 +1,6 @@
 "use client"
 
-import { ClipboardList, WifiOff } from "lucide-react"
+import { ClipboardList, TriangleAlert, WifiOff } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 export function EmptyState({ onStart }: { onStart: () => void }) {
@@ -22,14 +22,29 @@ export function EmptyState({ onStart }: { onStart: () => void }) {
   )
 }
 
-export function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
+export function ErrorState({
+  message,
+  onRetry,
+  title = "Não conseguimos ligar ao servidor",
+  rejeitado = false,
+}: {
+  message: string
+  onRetry: () => void
+  title?: string
+  /** O servidor respondeu mas recusou os dados (4xx): não é falta de rede. */
+  rejeitado?: boolean
+}) {
+  const Icon = rejeitado ? TriangleAlert : WifiOff
   return (
-    <div className="flex flex-col items-center gap-4 rounded-3xl border border-border bg-card px-6 py-14 text-center">
+    <div
+      role="alert"
+      className="flex flex-col items-center gap-4 rounded-3xl border border-border bg-card px-6 py-14 text-center"
+    >
       <span className="flex size-16 items-center justify-center rounded-2xl bg-secondary text-muted-foreground">
-        <WifiOff className="size-8" aria-hidden />
+        <Icon className="size-8" aria-hidden />
       </span>
       <div className="flex flex-col gap-1">
-        <h3 className="text-lg font-semibold text-foreground">Não conseguimos ligar ao servidor</h3>
+        <h3 className="text-lg font-semibold text-foreground">{title}</h3>
         <p className="max-w-sm text-sm leading-relaxed text-muted-foreground text-pretty">
           {message || "Verifique a sua ligação e tente novamente."}
         </p>

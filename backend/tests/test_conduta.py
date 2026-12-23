@@ -58,7 +58,9 @@ def test_ajustar_mensagem():
 def test_tag_e_aviso_pediatrico():
     assert montar_tags(False, False, False, age=15) == ["pediatrico"]
     assert montar_tags(False, False, False, age=16) == []
+    assert montar_tags(False, False, False, age=None) == []
     assert aviso_pediatrico(16) is None
+    assert aviso_pediatrico(None) is None
     aviso = aviso_pediatrico(12)
     assert aviso is not None and "Idade pediátrica" in aviso
 

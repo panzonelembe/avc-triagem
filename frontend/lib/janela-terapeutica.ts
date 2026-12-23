@@ -53,6 +53,32 @@ function montar(e: EstadoJanela, m: number | null, b: Janela["base_calculo"], p:
   }
 }
 
+/**
+ * A faixa "Elegível a trombólise/trombectomia" só faz sentido com sinais de
+ * AVC agudo. Baixo/moderado só acontecem com BE-FAST e alarme negativos.
+ */
+export function janelaAplicavel(resultado: string): boolean {
+  return resultado !== "baixo" && resultado !== "moderado"
+}
+
+function duracaoTexto(minutos: number): string {
+  const h = Math.floor(minutos / 60)
+  const m = minutos % 60
+  if (h === 0) return `${m} min`
+  return m === 0 ? `${h} h` : `${h} h ${m} min`
+}
+
+/** Texto neutro para baixo/moderado: só regista a hora, sem falar em tratamento. Null se a hora não foi dada. */
+export function inicioRegistadoNeutro(janela: Pick<Janela, "minutos_desde_inicio" | "base_calculo"> | null): string | null {
+  if (!janela || janela.minutos_desde_inicio === null || janela.minutos_desde_inicio === undefined) return null
+  const quando = duracaoTexto(janela.minutos_desde_inicio)
+  const base =
+    janela.base_calculo === "ultima_vez_visto_bem"
+      ? `Última vez que a pessoa foi vista bem: há ${quando}.`
+      : `Início dos sintomas registado: há ${quando}.`
+  return `${base} Fica no relatório para a equipa de saúde.`
+}
+
 export function classificar(tipo: TipoInicio, inicioIso?: string | null, ultimaVezIso?: string | null, agora: Date = new Date()): Janela {
   let ref: Date | null = null
   let base: Janela["base_calculo"] = "desconhecido"

@@ -22,10 +22,11 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { type AssessmentResult, type EmergenciaContacto, getRiskConfig } from "@/lib/avc"
-import { type Janela, MARCOS_MIN } from "@/lib/janela-terapeutica"
+import { inicioRegistadoNeutro, type Janela, janelaAplicavel, MARCOS_MIN } from "@/lib/janela-terapeutica"
 import { buildReportDoc, reportFileName } from "@/lib/report"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { PrimeirosSocorros } from "@/components/avc/primeiros-socorros"
 import { RadialGauge } from "@/components/avc/radial-gauge"
 import { cn } from "@/lib/utils"
 
@@ -82,6 +83,7 @@ function EmergencyBanner({ contacto }: { contacto: EmergenciaContacto }) {
 
   return (
     <motion.div
+      data-guia="res-ligar"
       role="alert"
       initial={reduce ? false : { opacity: 0, y: -8 }}
       animate={pulse ? { opacity: 1, y: 0, scale: [1, 1.02, 1] } : { opacity: 1, y: 0 }}
@@ -121,6 +123,7 @@ function ReguaMarcos({ marcos }: { marcos: NonNullable<Janela["marcos"]> }) {
 
   return (
     <section
+      data-guia="res-regua"
       aria-label={`Régua de marcos da janela terapêutica: ${proximoTexto}`}
       className="rounded-2xl border border-border bg-card p-4 shadow-sm"
     >
@@ -183,8 +186,13 @@ export function ResultScreen({
   const Icon = RISK_ICON[result.resultado_risco] ?? CircleCheck
   const isML = result.fonte_alerta === "modelo_ml"
 
+  const isEmergencia = result.resultado_risco === "emergencia_fast"
   const janela = result.janela_terapeutica ?? null
-  const marcos = janela?.marcos ?? null
+  // Baixo/moderado: sem sinais agudos, a faixa "Elegível a trombólise..." e a
+  // régua de marcos contradiriam o resultado. Mostra só a hora registada.
+  const mostrarJanela = janelaAplicavel(result.resultado_risco)
+  const marcos = mostrarJanela ? janela?.marcos ?? null : null
+  const inicioNeutro = mostrarJanela ? null : inicioRegistadoNeutro(janela)
   const riscoBasal = result.risco_basal ?? null
   const pisoAplicado = riscoBasal?.piso_aplicado ?? null
   const sinaisAlarme = result.sinais_alarme ?? null
@@ -248,9 +256,18 @@ export function ResultScreen({
 
   return (
     <div className="flex flex-col gap-5 py-4">
-      {/* 1. Faixa da janela */}
-      {janela?.mensagem ? (
+      {/* 0. Emergência: ligar e primeiros socorros no topo absoluto */}
+      {isEmergencia ? (
+        <>
+          {result.emergencia_contacto ? <EmergencyBanner contacto={result.emergencia_contacto} /> : null}
+          <PrimeirosSocorros comConvulsao={sinaisAlarme?.presentes?.includes("convulsão") ?? false} />
+        </>
+      ) : null}
+
+      {/* 1. Faixa da janela (só com sinais agudos) ou hora registada, neutra */}
+      {mostrarJanela && janela?.mensagem ? (
         <div
+          data-guia="res-janela"
           className={cn(
             "rounded-2xl border p-4 shadow-sm",
             JANELA_PRIORIDADE_CLASS[janela.prioridade] ?? JANELA_PRIORIDADE_CLASS.investigacao,
@@ -260,12 +277,24 @@ export function ResultScreen({
           {janela.aviso ? <p className="mt-1 text-xs opacity-80">{janela.aviso}</p> : null}
         </div>
       ) : null}
+      {inicioNeutro ? (
+        <div
+          data-guia="res-janela"
+          className="flex items-start gap-3 rounded-2xl border border-border bg-muted p-4 text-foreground"
+        >
+          <Clock className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
+          <div>
+            <p className="text-sm leading-relaxed text-pretty">{inicioNeutro}</p>
+            {janela?.aviso ? <p className="mt-1 text-xs opacity-80">{janela.aviso}</p> : null}
+          </div>
+        </div>
+      ) : null}
 
       {/* 2. Régua de marcos */}
       {marcos ? <ReguaMarcos marcos={marcos} /> : null}
 
-      {/* 3. Banner de emergência */}
-      {result.emergencia_contacto ? <EmergencyBanner contacto={result.emergencia_contacto} /> : null}
+      {/* 3. Banner de emergência (nos outros níveis; na emergência já está no topo) */}
+      {!isEmergencia && result.emergencia_contacto ? <EmergencyBanner contacto={result.emergencia_contacto} /> : null}
 
       {/* 4. aviso_terapeutico */}
       {result.aviso_terapeutico ? (
@@ -307,6 +336,7 @@ export function ResultScreen({
 
       {/* 8. Gauge do risco + 9. Probabilidade */}
       <Card
+        data-guia="res-cartao"
         className="overflow-hidden rounded-3xl border-l-4 p-0 shadow-sm"
         style={{ borderLeftColor: cfg.color }}
       >
@@ -351,7 +381,10 @@ export function ResultScreen({
           ) : null}
 
           <div className="flex flex-wrap items-center justify-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-xs font-medium text-secondary-foreground">
+            <span
+              data-guia="res-fonte"
+              className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-xs font-medium text-secondary-foreground"
+            >
               {isML ? <BrainCog className="size-3.5" aria-hidden /> : <ShieldAlert className="size-3.5" aria-hidden />}
               Avaliado por: {fonteLabel}
             </span>
@@ -369,7 +402,7 @@ export function ResultScreen({
 
       {/* 10. explicacao_narrativa */}
       {narrativaTexto ? (
-        <Card className="rounded-2xl p-5 shadow-sm">
+        <Card data-guia="res-porque" className="rounded-2xl p-5 shadow-sm">
           <div className="flex items-center gap-2">
             <Lightbulb className="size-4.5 shrink-0 text-primary" aria-hidden />
             <h3 className="text-base font-semibold text-foreground">Porque este resultado?</h3>
@@ -380,7 +413,7 @@ export function ResultScreen({
 
       {/* 11. fatores_contribuintes */}
       {fatores.length > 0 ? (
-        <Card className="rounded-2xl p-4 shadow-sm">
+        <Card data-guia="res-sinais" className="rounded-2xl p-4 shadow-sm">
           <p className="text-sm font-medium text-foreground text-pretty">Sinais identificados:</p>
           <ul className="mt-2.5 flex flex-wrap gap-2">
             {fatores.map((fator, i) => (
@@ -413,7 +446,7 @@ export function ResultScreen({
 
       {/* 12. risco_basal */}
       {riscoBasal && typeof riscoBasal.pontos === "number" && riscoBasal.pontos > 0 ? (
-        <Card className="rounded-2xl p-5 shadow-sm">
+        <Card data-guia="res-basal" className="rounded-2xl p-5 shadow-sm">
           <h3 className="text-base font-semibold text-foreground">Risco basal: {riscoBasal.pontos} pontos</h3>
           {Array.isArray(riscoBasal.fatores) && riscoBasal.fatores.length > 0 ? (
             <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
@@ -439,7 +472,7 @@ export function ResultScreen({
       ) : null}
 
       {/* 14. Botão de PDF */}
-      <div className="flex items-center gap-3">
+      <div data-guia="res-relatorio" className="flex items-center gap-3">
         <Button variant="outline" size="lg" className="flex-1 rounded-full" onClick={handleDownload}>
           <FileText data-icon="inline-start" />
           Gerar Relatório
@@ -456,6 +489,7 @@ export function ResultScreen({
           size="lg"
           className="h-12 rounded-full text-base shadow-sm transition-transform hover:scale-[1.01] active:scale-[0.99]"
           onClick={onRestart}
+          data-guia="res-nova"
         >
           <RefreshCw data-icon="inline-start" />
           Nova Avaliação

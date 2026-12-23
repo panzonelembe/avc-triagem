@@ -28,6 +28,15 @@ ROTULO_JANELA = {
 }
 
 
+# Baixo/moderado só acontecem com BE-FAST e alarme negativos: falar em
+# trombólise ou trombectomia aqui contradiz o resultado.
+RESULTADOS_SEM_SINAIS_AGUDOS = ("baixo", "moderado")
+JANELA_NEUTRA = (
+    "sem sinais BE-FAST nem de alarme, as janelas de tratamento de emergência "
+    "não se aplicam a esta triagem"
+)
+
+
 def _pontos(n: int) -> str:
     return f"{n} ponto" if n == 1 else f"{n} pontos"
 
@@ -76,7 +85,10 @@ def narrativa(
             "que só eleva o piso e nunca reduz."
         )
 
-    partes.append(f"Quanto à janela: {ROTULO_JANELA[janela['estado']]}.")
+    if resultado in RESULTADOS_SEM_SINAIS_AGUDOS:
+        partes.append(f"Quanto à janela: {JANELA_NEUTRA}.")
+    else:
+        partes.append(f"Quanto à janela: {ROTULO_JANELA[janela['estado']]}.")
     if janela.get("aviso"):
         partes.append(janela["aviso"])
 

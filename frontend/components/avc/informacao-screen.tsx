@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
-import { BookOpen, MessageCircle, Search, Send, Sparkles, WifiOff } from "lucide-react"
-import { askAssistant, AssistantRateLimitError } from "@/lib/avc"
+import { AlertCircle, BookOpen, MessageCircle, Search, Send, Sparkles, WifiOff } from "lucide-react"
+import { askAssistant, AssistantRateLimitError, type MensagemConversa } from "@/lib/avc"
 import { obterDeviceId } from "@/lib/device-id"
 import { FAQ, INFO_CONTENT, INFO_TABS, type FaqPair, type InfoTab } from "@/lib/education"
 import { Button } from "@/components/ui/button"
@@ -15,7 +15,7 @@ type ChatMessage =
   | { id: string; role: "user"; text: string }
   | { id: string; role: "assistant"; text: string }
   | { id: string; role: "assistant-error"; text: string }
-  | { id: string; role: "assistant-faq" }
+  | { id: string; role: "assistant-faq"; offline: boolean }
 
 function uid() {
   return Math.random().toString(36).slice(2)
@@ -42,7 +42,7 @@ function InfoContent({ tab }: { tab: InfoTab }) {
   )
 }
 
-function FaqFallback() {
+function FaqFallback({ offline }: { offline: boolean }) {
   const [query, setQuery] = useState("")
   const filtered: FaqPair[] = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -53,8 +53,17 @@ function FaqFallback() {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-start gap-2.5 text-sm leading-relaxed text-foreground text-pretty">
-        <WifiOff className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-        <span>Sem ligação à internet no momento. Aqui estão as perguntas mais frequentes:</span>
+        {offline ? (
+          <>
+            <WifiOff className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+            <span>Sem ligação à internet no momento. Aqui estão as perguntas frequentes:</span>
+          </>
+        ) : (
+          <>
+            <AlertCircle className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+            <span>O assistente está indisponível agora. Aqui estão as perguntas frequentes:</span>
+          </>
+        )}
       </div>
 
       <div className="relative">
@@ -85,6 +94,50 @@ function FaqFallback() {
 }
 
 const LIMITE_POR_MINUTO = 6
+const MAX_MENSAGENS_CONTEXTO = 8
+
+const SUGESTOES = [
+  "Como funciona a triagem?",
+  "O que significa risco moderado?",
+  "Para que serve o Painel?",
+  "Funciona sem internet?",
+]
+
+/** Destaca **negrito** sem injetar HTML: o texto vem de um modelo de linguagem. */
+function comNegrito(texto: string) {
+  return texto.split(/(\*\*[^*]+\*\*)/g).map((parte, i) =>
+    parte.startsWith("**") && parte.endsWith("**") && parte.length > 4 ? (
+      <strong key={i} className="font-semibold">
+        {parte.slice(2, -2)}
+      </strong>
+    ) : (
+      parte.replace(/\*\*/g, "")
+    ),
+  )
+}
+
+/** Parágrafos e listas com hífen, a partir de texto simples. */
+function TextoAssistente({ texto }: { texto: string }) {
+  const blocos = texto.trim().split(/\n\s*\n/)
+  return (
+    <div className="flex flex-col gap-2">
+      {blocos.map((bloco, i) => {
+        const linhas = bloco.split("\n").map((l) => l.trim()).filter(Boolean)
+        const lista = linhas.length > 0 && linhas.every((l) => /^([-•*]|\d+[.)])\s+/.test(l))
+        if (lista) {
+          return (
+            <ul key={i} className="list-disc space-y-1 pl-4">
+              {linhas.map((l, j) => (
+                <li key={j}>{comNegrito(l.replace(/^([-•*]|\d+[.)])\s+/, ""))}</li>
+              ))}
+            </ul>
+          )
+        }
+        return <p key={i}>{comNegrito(linhas.join(" "))}</p>
+      })}
+    </div>
+  )
+}
 
 function lerUsoMinuto(deviceId: string): number[] {
   if (typeof window === "undefined" || !deviceId) return []
@@ -124,23 +177,35 @@ function Assistant() {
     return () => clearInterval(timer)
   }, [])
 
-  const send = async () => {
-    const pergunta = input.trim()
+  const send = async (textoSugerido?: string) => {
+    const pergunta = (textoSugerido ?? input).trim()
     if (!pergunta || loading) return
     const id = obterDeviceId()
     setUsadasMinuto(registarUsoMinuto(id))
     setInput("")
+    // Contexto para perguntas de seguimento ("e depois?"): só as trocas reais,
+    // sem avisos de erro nem as perguntas frequentes.
+    const historico: MensagemConversa[] = messages
+      .flatMap((m): MensagemConversa[] =>
+        m.role === "user"
+          ? [{ papel: "utilizador", texto: m.text }]
+          : m.role === "assistant"
+            ? [{ papel: "assistente", texto: m.text }]
+            : [],
+      )
+      .slice(-MAX_MENSAGENS_CONTEXTO)
     setMessages((prev) => [...prev, { id: uid(), role: "user", text: pergunta }])
     setLoading(true)
     try {
-      const resposta = await askAssistant(pergunta)
+      const resposta = await askAssistant(pergunta, historico)
       setMessages((prev) => [...prev, { id: uid(), role: "assistant", text: resposta }])
     } catch (err) {
       if (err instanceof AssistantRateLimitError) {
         setMessages((prev) => [...prev, { id: uid(), role: "assistant-error", text: err.message }])
       } else {
         // Offline, timeout, or backend failure — never crash, show the FAQ fallback.
-        setMessages((prev) => [...prev, { id: uid(), role: "assistant-faq" }])
+        const offline = typeof navigator !== "undefined" && navigator.onLine === false
+        setMessages((prev) => [...prev, { id: uid(), role: "assistant-faq", offline }])
       }
     } finally {
       setLoading(false)
@@ -160,7 +225,7 @@ function Assistant() {
   }
 
   return (
-    <Card className="flex flex-col gap-4 rounded-2xl p-4 shadow-sm sm:p-5">
+    <Card data-guia="info-assistente" className="flex flex-col gap-4 rounded-2xl p-4 shadow-sm sm:p-5">
       <div className="flex items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -168,10 +233,13 @@ function Assistant() {
           </span>
           <div className="flex flex-col">
             <h3 className="text-base font-semibold text-foreground">Assistente</h3>
-            <p className="text-xs text-muted-foreground">Tire dúvidas sobre AVC.</p>
+            <p className="text-xs text-muted-foreground">Tire dúvidas sobre AVC e sobre a app.</p>
           </div>
         </div>
-        <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground">
+        <span
+          data-guia="info-limite"
+          className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground"
+        >
           {usadasMinuto} de {LIMITE_POR_MINUTO} por minuto
         </span>
       </div>
@@ -182,7 +250,7 @@ function Assistant() {
             if (m.role === "assistant-faq") {
               return (
                 <div key={m.id} className="max-w-[92%] self-start rounded-2xl rounded-tl-sm bg-muted p-3.5">
-                  <FaqFallback />
+                  <FaqFallback offline={m.offline} />
                 </div>
               )
             }
@@ -207,7 +275,7 @@ function Assistant() {
                     : "self-start rounded-tl-sm bg-muted text-foreground",
                 )}
               >
-                {m.text}
+                {isUser ? m.text : <TextoAssistente texto={m.text} />}
               </div>
             )
           })}
@@ -227,15 +295,28 @@ function Assistant() {
           ) : null}
         </div>
       ) : (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-border bg-muted/40 px-4 py-6 text-center">
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-muted/40 px-4 py-5 text-center">
           <MessageCircle className="size-6 text-muted-foreground" aria-hidden />
           <p className="max-w-xs text-sm text-muted-foreground text-pretty">
-            Escreva uma pergunta sobre AVC — por exemplo, &quot;quais são os sinais de alerta?&quot;
+            Pergunte sobre AVC ou sobre como usar a app. Experimente:
           </p>
+          <div data-guia="info-sugestoes" className="flex flex-wrap justify-center gap-2">
+            {SUGESTOES.map((sugestao) => (
+              <button
+                key={sugestao}
+                type="button"
+                onClick={() => void send(sugestao)}
+                disabled={loading}
+                className="rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground outline-none transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring/50"
+              >
+                {sugestao}
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
-      <div className="flex items-center gap-2">
+      <div data-guia="info-pergunta" className="flex items-center gap-2">
         <Input
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -280,6 +361,7 @@ export function InformacaoScreen() {
 
       {/* Segment control */}
       <div
+        data-guia="info-separadores"
         role="tablist"
         aria-label="Secções de informação"
         className="flex gap-1 overflow-x-auto rounded-full bg-secondary p-1"
@@ -311,7 +393,7 @@ export function InformacaoScreen() {
         })}
       </div>
 
-      <Card className="rounded-2xl p-5 shadow-sm sm:p-6">
+      <Card data-guia="info-conteudo" className="rounded-2xl p-5 shadow-sm sm:p-6">
         <AnimatePresence mode="wait">
           <InfoContent key={tab} tab={tab} />
         </AnimatePresence>

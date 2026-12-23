@@ -1,0 +1,72 @@
+# Blueprint do Render — cria a base de dados, a API (Flask) e o site (Next.js).
+# Especificação: https://render.com/docs/blueprint-spec
+# Passo a passo e limitações do plano gratuito: docs/DEPLOY_RENDER.md
+#
+# Tudo na região de Frankfurt (a mais próxima de Angola). A região não pode
+# ser mudada depois de criar os serviços.
+
+databases:
+  - name: cuidaavc-db
+    plan: free
+    region: frankfurt
+    databaseName: avc_triagem
+    user: avc_user
+    postgresMajorVersion: "16"
+    # Sem acessos externos: só a API, pela rede privada do Render.
+    ipAllowList: []
+
+services:
+  # API Flask: triagem, modelo XGBoost, histórico e assistente (Gemini).
+  - type: web
+    name: cuidaavc-api
+    runtime: python
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # Aplica as migrações pendentes e sobe o gunicorn na porta $PORT.
+    startCommand: bash scripts/iniciar_producao.sh
+    healthCheckPath: /health
+    envVars:
+      # O Render usa Python 3.14 por omissão; o numpy 1.26 e o modelo
+      # treinado precisam do 3.11 (o mesmo do Dockerfile).
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cuidaavc-db
+          property: connectionString
+      - key: GEMINI_API_KEY
+        sync: false # pedida no painel do Render; nunca vai para o repositório
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      # Um processo só: o limitador do assistente é em memória e o plano
+      # gratuito tem 512 MB (a API usa ~320 MB com o modelo carregado).
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: DB_POOL_MIN
+        value: "1"
+      - key: DB_POOL_MAX
+        value: "5"
+
+  # Site Next.js (PWA). Encaminha /api/* para a API acima.
+  - type: web
+    name: cuidaavc
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: frontend
+    buildCommand: npx --yes pnpm@12.6.0 install --frozen-lockfile && npx --yes pnpm@12.6.0 run build
+    startCommand: npm run start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      # URL PÚBLICO da API, sem barra no fim, ex.: https://cuidaavc-api.onrender.com
+      # (os serviços gratuitos não recebem tráfego da rede privada, por isso
+      # não pode ser o endereço interno). Entra no build: depois de o mudar,
+      # o Render volta a construir o site.
+      - key: BACKEND_API_ORIGIN
+        sync: false
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"

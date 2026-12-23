@@ -23,6 +23,13 @@ export const ROTULO_JANELA: Record<string, string> = {
   suporte: "fora das janelas de reperfusão",
 }
 
+// Baixo/moderado só acontecem com BE-FAST e alarme negativos: falar em
+// trombólise ou trombectomia aqui contradiz o resultado. Espelho de narrativa.py.
+export const RESULTADOS_SEM_SINAIS_AGUDOS: RiskLevel[] = ["baixo", "moderado"]
+export const JANELA_NEUTRA =
+  "sem sinais BE-FAST nem de alarme, as janelas de tratamento de emergência " +
+  "não se aplicam a esta triagem"
+
 function pontosTexto(n: number): string {
   return n === 1 ? "1 ponto" : `${n} pontos`
 }
@@ -71,7 +78,11 @@ export function narrativa(
     )
   }
 
-  partes.push(`Quanto à janela: ${ROTULO_JANELA[janela.estado] ?? janela.estado}.`)
+  if (RESULTADOS_SEM_SINAIS_AGUDOS.includes(resultado)) {
+    partes.push(`Quanto à janela: ${JANELA_NEUTRA}.`)
+  } else {
+    partes.push(`Quanto à janela: ${ROTULO_JANELA[janela.estado] ?? janela.estado}.`)
+  }
   if (janela.aviso) {
     partes.push(janela.aviso)
   }

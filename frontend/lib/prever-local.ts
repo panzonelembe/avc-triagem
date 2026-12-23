@@ -85,9 +85,14 @@ export async function preverLocal(payload: Payload): Promise<AssessmentResult> {
     fonte = alarme ? "regra_alarme" : "regra_fast"
     fatores = alarme ? sinaisPresentes(payload) : rotulosBefastPresentes(payload)
   } else {
+    // Triagem completa: a API exige idade (400 sem ela); aqui o mesmo.
+    const age = payload.age
+    if (age === null || age === undefined) {
+      throw new Error("Idade obrigatória na triagem completa.")
+    }
     const hbp = payload.historico?.pes_hta === true
     const vetor = ORDEM_COLUNAS.map((col, idx) => {
-      if (idx === 0) return Math.fround((payload.age - MEDIA_IDADE) / DESVIO_IDADE)
+      if (idx === 0) return Math.fround((age - MEDIA_IDADE) / DESVIO_IDADE)
       if (idx === INDICE_HBP) return Math.fround(hbp ? 1 : 0)
       return Math.fround(payload.sintomas?.[col as CampoSintoma] ? 1 : 0)
     })
@@ -101,11 +106,10 @@ export async function preverLocal(payload: Payload): Promise<AssessmentResult> {
   const [pontos, basalFatores] = pontuar(payload.historico ?? null)
   const pisoCalc = piso(pontos, payload.historico ?? null)
   resultado = aplicarPiso(resultado, pisoCalc)
-  const janela = classificar(
-    payload.tempo_inicio.tipo,
-    payload.tempo_inicio.inicio_iso,
-    payload.tempo_inicio.ultima_vez_visto_bem_iso,
-  )
+  // Hora não informada (emergência rápida) = início desconhecido, como na API.
+  const tempo = payload.tempo_inicio ?? { tipo: "desconhecido" as const, inicio_iso: null, ultima_vez_visto_bem_iso: null }
+  const janela = classificar(tempo.tipo, tempo.inicio_iso, tempo.ultima_vez_visto_bem_iso)
+  const age = payload.age ?? null
   const narrativaTxt = narrativa(fonte, resultado, fatores, null, probabilidade, janela, basalFatores, pontos)
 
   return {
@@ -122,9 +126,15 @@ export async function preverLocal(payload: Payload): Promise<AssessmentResult> {
     janela_terapeutica: janela,
     risco_basal: { pontos, fatores: basalFatores, piso_aplicado: pisoCalc },
     sinais_alarme: { positivo: alarme, presentes: sinaisPresentes(payload), nota: notaHemorragica(payload) },
-    tags: montarTags(alarme, payload.anticoagulante, payload.sangramento_ativo, janela.estado, payload.age),
-    aviso_terapeutico: avisoTerapeutico(payload.anticoagulante, payload.sangramento_ativo),
-    aviso_pediatrico: avisoPediatrico(payload.age),
+    tags: montarTags(
+      payload.cefaleia_subita_intensa === true,
+      payload.anticoagulante === true,
+      payload.sangramento_ativo === true,
+      janela.estado,
+      age,
+    ),
+    aviso_terapeutico: avisoTerapeutico(payload.anticoagulante === true, payload.sangramento_ativo === true),
+    aviso_pediatrico: avisoPediatrico(age),
     calculado_offline: true,
   }
 }

@@ -9,14 +9,16 @@ export function aplicarPiso(resultado: RiskLevel, pisoVal: "alto" | "moderado" |
 }
 
 export function montarTags(
-  alarme: boolean,
+  cefaleiaSubita: boolean,
   anticoagulante: boolean,
   sangramentoAtivo: boolean,
   janelaEstado?: string | null,
   age?: number | null,
 ): string[] {
   const tags: string[] = []
-  if (alarme) tags.push("suspeita_hemorragica")
+  // Só a cefaleia súbita e intensa sugere hemorragia. Convulsão e perda de
+  // consciência isoladas disparam a emergência, mas não esta etiqueta.
+  if (cefaleiaSubita) tags.push("suspeita_hemorragica")
   if (anticoagulante) tags.push("anticoagulacao")
   if (sangramentoAtivo) tags.push("sangramento_ativo")
   if (janelaEstado === "suporte") tags.push("fora_da_janela")
@@ -24,8 +26,8 @@ export function montarTags(
   return tags
 }
 
-export function avisoPediatrico(age: number): string | null {
-  if (age >= 16) return null
+export function avisoPediatrico(age: number | null): string | null {
+  if (age === null || age >= 16) return null
   return (
     "Idade pediátrica: o modelo foi treinado em população adulta, então a " +
     "probabilidade é aproximada. Os sinais de alarme, o BE-FAST e o risco " +

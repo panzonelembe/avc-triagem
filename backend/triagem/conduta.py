@@ -16,14 +16,16 @@ def aplicar_piso(resultado: str, piso: str | None) -> str:
 
 
 def montar_tags(
-    alarme: bool,
+    cefaleia_subita: bool,
     anticoagulante: bool,
     sangramento_ativo: bool,
     janela_estado: str | None = None,
     age: int | None = None,
 ) -> list[str]:
     tags = []
-    if alarme:
+    # Só a cefaleia súbita e intensa sugere hemorragia. Convulsão e perda de
+    # consciência isoladas disparam a emergência, mas não esta etiqueta.
+    if cefaleia_subita:
         tags.append("suspeita_hemorragica")
     if anticoagulante:
         tags.append("anticoagulacao")
@@ -36,8 +38,8 @@ def montar_tags(
     return tags
 
 
-def aviso_pediatrico(age: int) -> str | None:
-    if age >= 16:
+def aviso_pediatrico(age: int | None) -> str | None:
+    if age is None or age >= 16:
         return None
     return (
         "Idade pediátrica: o modelo foi treinado em população adulta, então a "

@@ -74,7 +74,11 @@ pnpm build
 ## Solução de problemas
 
 - **`docker-compose` 1.29 — `KeyError: 'ContainerConfig'`**: este erro ocorre ao recriar containers. Contorno: `docker-compose rm -f <serviço>` antes do `up`, ou usar o plugin `docker compose` v2.
-- **`backend/.env` é obrigatório**: copie `backend/.env.example` para `backend/.env` e preencha as variáveis. Sem `GEMINI_API_KEY` e `GEMINI_MODEL`, o assistente educativo responde 502 e o frontend cai automaticamente para as perguntas frequentes (FAQ).
+- **`backend/.env` é obrigatório**: copie `backend/.env.example` para `backend/.env` e preencha as variáveis. Sem `GEMINI_API_KEY`, o assistente educativo responde 502 e o frontend cai automaticamente para as perguntas frequentes (FAQ). Sem `GEMINI_MODEL`, usa `gemini-3.5-flash-lite` e `gemini-flash-lite-latest`.
+
+## Publicar no Render
+
+O [render.yaml](render.yaml) cria a base de dados, a API e o site de uma só vez (*New → Blueprint* no Render). O passo a passo, as versões fixadas e as limitações do plano gratuito estão em [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md).
 
 ## Metodologia e limitações
 

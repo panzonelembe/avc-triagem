@@ -14,7 +14,7 @@ from models_ml.explain import (
     contribuicoes_com_direcao,
 )
 from triagem.janela_terapeutica import classificar, TIPOS_VALIDOS
-from triagem.sinais_alarme import alarme_positivo, explicar_alarme, nota_hemorragica
+from triagem.sinais_alarme import CAMPOS_ALARME, alarme_positivo, explicar_alarme, nota_hemorragica
 from triagem.historico import pontuar, piso
 from triagem.conduta import (
     aplicar_piso,
@@ -29,6 +29,7 @@ CAMPOS_BEFAST = (
     "equilibrio_alterado", "visao_alterada", "face_caida",
     "braco_fraco", "fala_alterada",
 )
+CAMPOS_BOOL_CONTEXTO = ("anticoagulante", "sangramento_ativo")
 SINTOMAS_OBRIGATORIOS = tuple(c for c in SYMPTOM_COLUMNS if c != "high_blood_pressure")
 SEXOS_VALIDOS = {"masculino", "feminino", "prefiro_nao_dizer"}
 ALCOOL_VALIDO = {"baixo", "medio", "alto"}
@@ -88,32 +89,41 @@ def _validar(dados: dict) -> str | None:
     befast = dados.get("befast")
     if not isinstance(befast, dict):
         return "Campo 'befast' ausente ou inválido."
-    faltando = [c for c in CAMPOS_BEFAST if c not in befast]
-    if faltando:
-        return f"Campos BE-FAST em falta: {', '.join(faltando)}"
     for campo in CAMPOS_BEFAST:
-        if not isinstance(befast[campo], bool):
+        valor = befast.get(campo)
+        if valor is not None and not isinstance(valor, bool):
             return f"Campo BE-FAST '{campo}' precisa ser booleano."
 
+    alarme = alarme_positivo(dados)
+    befast_positivo = any(befast.get(c) is True for c in CAMPOS_BEFAST)
+    # Emergência rápida: basta um "Sim". Sinais não respondidos contam como
+    # "Não" e o contexto (hora, idade, sexo) é opcional para não atrasar o socorro.
+    emergencia = alarme or befast_positivo
+
+    if not emergencia:
+        faltando = [c for c in CAMPOS_BEFAST if not isinstance(befast.get(c), bool)]
+        if faltando:
+            return f"Campos BE-FAST em falta: {', '.join(faltando)}"
+
     tempo = dados.get("tempo_inicio")
-    if not isinstance(tempo, dict) or tempo.get("tipo") not in TIPOS_VALIDOS:
-        return "Campo 'tempo_inicio' ausente ou com 'tipo' inválido."
+    if not (emergencia and tempo is None):
+        if not isinstance(tempo, dict) or tempo.get("tipo") not in TIPOS_VALIDOS:
+            return "Campo 'tempo_inicio' ausente ou com 'tipo' inválido."
 
     age = dados.get("age")
-    if not isinstance(age, int) or isinstance(age, bool) or not (0 < age < 130):
-        return "Campo 'age' inválido — inteiro entre 1 e 129."
+    if not (emergencia and age is None):
+        if not isinstance(age, int) or isinstance(age, bool) or not (0 < age < 130):
+            return "Campo 'age' inválido — inteiro entre 1 e 129."
 
-    if dados.get("sexo") not in SEXOS_VALIDOS:
+    sexo = dados.get("sexo")
+    if not (emergencia and sexo is None) and sexo not in SEXOS_VALIDOS:
         return f"Campo 'sexo' inválido — use um de: {', '.join(SEXOS_VALIDOS)}."
 
     alcool = dados.get("alcool")
     if alcool is not None and alcool not in ALCOOL_VALIDO:
         return "Campo 'alcool' inválido — use 'baixo', 'medio' ou 'alto'."
 
-    alarme = alarme_positivo(dados)
-    befast_positivo = any(befast[c] for c in CAMPOS_BEFAST)
-
-    if not alarme and not befast_positivo:
+    if not emergencia:
         if dados.get("modo") != "completa":
             return "Triagem sem alarme e com BE-FAST negativo exige modo 'completa'."
         sintomas = dados.get("sintomas")
@@ -141,7 +151,17 @@ def avaliar():
     if erro:
         return jsonify({"erro": erro}), 400
 
-    befast = dados["befast"]
+    # Normaliza o que pode chegar em branco na emergência rápida: sinal ou
+    # contexto não respondido (null/ausente) conta como "Não". As colunas
+    # booleanas da BD são NOT NULL.
+    befast = {c: dados["befast"].get(c) is True for c in CAMPOS_BEFAST}
+    dados = {
+        **dados,
+        "befast": befast,
+        **{c: dados.get(c) is True for c in (*CAMPOS_BOOL_CONTEXTO, *CAMPOS_ALARME)},
+    }
+    tempo_informado = dados.get("tempo_inicio")
+    tempo = tempo_informado or {"tipo": "desconhecido"}
     historico = dados.get("historico") or {}
     anticoagulante = dados.get("anticoagulante") is True
     sangramento_ativo = dados.get("sangramento_ativo") is True
@@ -183,9 +203,9 @@ def avaliar():
 
     try:
         janela = classificar(
-            dados["tempo_inicio"]["tipo"],
-            inicio_iso=dados["tempo_inicio"].get("inicio_iso"),
-            ultima_vez_visto_bem_iso=dados["tempo_inicio"].get("ultima_vez_visto_bem_iso"),
+            tempo["tipo"],
+            inicio_iso=tempo.get("inicio_iso"),
+            ultima_vez_visto_bem_iso=tempo.get("ultima_vez_visto_bem_iso"),
         )
     except ValueError:
         return jsonify({"erro": "Campo 'tempo_inicio' com data inválida."}), 400
@@ -198,9 +218,10 @@ def avaliar():
         "fonte_alerta": fonte,
         "risco_basal_pontos": pontos,
         "versao_modelo": versao_modelo,
-        "tempo_inicio_tipo": dados["tempo_inicio"]["tipo"],
-        "inicio_em": dados["tempo_inicio"].get("inicio_iso"),
-        "ultima_vez_visto_bem_em": dados["tempo_inicio"].get("ultima_vez_visto_bem_iso"),
+        # Hora não informada fica NULL (não "desconhecido"), para distinguir no registo.
+        "tempo_inicio_tipo": tempo_informado["tipo"] if tempo_informado else None,
+        "inicio_em": tempo.get("inicio_iso"),
+        "ultima_vez_visto_bem_em": tempo.get("ultima_vez_visto_bem_iso"),
         "janela_estado": janela["estado"],
         "janela_minutos": janela["minutos_desde_inicio"],
     }
@@ -247,9 +268,15 @@ def avaliar():
             "presentes": explicar_alarme(dados) if alarme else [],
             "nota": nota_hemorragica(dados),
         },
-        "tags": montar_tags(alarme, anticoagulante, sangramento_ativo, janela["estado"], dados["age"]),
+        "tags": montar_tags(
+            dados.get("cefaleia_subita_intensa") is True,
+            anticoagulante,
+            sangramento_ativo,
+            janela["estado"],
+            dados.get("age"),
+        ),
         "aviso_terapeutico": aviso_terapeutico(anticoagulante, sangramento_ativo),
-        "aviso_pediatrico": aviso_pediatrico(dados["age"]),
+        "aviso_pediatrico": aviso_pediatrico(dados.get("age")),
     }
 
     return jsonify(corpo), (201 if novo_id is not None else 503)
