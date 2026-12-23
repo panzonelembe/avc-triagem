@@ -76,6 +76,10 @@ pnpm build
 - **`docker-compose` 1.29 — `KeyError: 'ContainerConfig'`**: este erro ocorre ao recriar containers. Contorno: `docker-compose rm -f <serviço>` antes do `up`, ou usar o plugin `docker compose` v2.
 - **`backend/.env` é obrigatório**: copie `backend/.env.example` para `backend/.env` e preencha as variáveis. Sem `GEMINI_API_KEY`, o assistente educativo responde 502 e o frontend cai automaticamente para as perguntas frequentes (FAQ). Sem `GEMINI_MODEL`, usa `gemini-3.5-flash-lite` e `gemini-flash-lite-latest`.
 
+## Instalar como app (PWA)
+
+A CuidaAVC instala-se como uma app em Android, iPhone/iPad, Windows, Mac, Linux e ChromeOS, pelo botão **Instalar** no topo da app. Depois de instalada, abre em ecrã inteiro, tem atalhos no ícone e funciona sem internet. Os navegadores só a instalam a partir de um endereço **https** (como o do Render) ou de `localhost`. Os passos por navegador, o funcionamento offline e como regenerar as imagens estão em [docs/INSTALAR_APP.md](docs/INSTALAR_APP.md).
+
 ## Publicar no Render
 
 O [render.yaml](render.yaml) cria a base de dados, a API e o site de uma só vez (*New → Blueprint* no Render). O passo a passo, as versões fixadas e as limitações do plano gratuito estão em [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md).

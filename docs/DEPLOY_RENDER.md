@@ -47,6 +47,10 @@ O valor tem de ser reconstruído, porque entra no build do Next.js.
 - O Render só volta a publicar um serviço quando mudam ficheiros da pasta dele
   (`backend/` ou `frontend/`).
 
+## Instalar a app a partir do Render
+
+Depois do deploy, abra o endereço `https://` do site no telemóvel ou no computador e toque em **Instalar** no topo. Como o endereço é https, a instalação funciona em qualquer dispositivo, e a app passa a abrir sem internet. Os passos por navegador estão em [INSTALAR_APP.md](INSTALAR_APP.md). Num site acabado de acordar (plano gratuito), a primeira visita pode demorar cerca de 1 minuto. Depois de instalada, a app abre logo a partir da cópia guardada no dispositivo.
+
 ## Versões fixadas (não alterar sem testar)
 
 | Onde | Valor | Porquê |

@@ -13,6 +13,18 @@ const nextConfig = {
   turbopack: {},
 }
 
+// A página inicial ("/") é guardada quando o service worker se instala, junto
+// com o JavaScript da mesma versão: a app abre logo, com ou sem internet, como
+// uma app instalada. O next-pwa devia acrescentá-la por causa de
+// fallbacks.document, mas não o faz quando public/ tem ficheiros (todos começam
+// por "/"); sem ela, o navigateFallback abaixo rebentava o service worker
+// ("non-precached-url") e a app nunca abria offline. A revisão muda em cada
+// build para a versão nova substituir a antiga.
+const guardarPaginaInicial = async (entradas) => ({
+  manifest: [...entradas, { url: '/', revision: `inicio-${Date.now()}`, size: 0 }],
+  warnings: [],
+})
+
 export default withPWA({
   dest: 'public',
   disable: process.env.NODE_ENV === 'development',
@@ -36,6 +48,7 @@ export default withPWA({
     '!screenshots/**/*',
   ],
   workboxOptions: {
+    manifestTransforms: [guardarPaginaInicial],
     navigateFallback: '/',
     navigateFallbackDenylist: [/api\//],
     runtimeCaching: [

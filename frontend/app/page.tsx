@@ -54,6 +54,15 @@ export default function Page() {
       initBackgroundSync()
     } catch {}
   }, [])
+  // O cálculo offline (modelo no dispositivo) vem num ficheiro à parte.
+  // Carregá-lo já garante que está pronto se a rede cair a meio da avaliação,
+  // ou se entretanto chegar uma versão nova da app.
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      import("@/lib/prever-local").catch(() => {})
+    }, 1500)
+    return () => window.clearTimeout(t)
+  }, [])
   const reduce = useReducedMotion()
   const [screen, setScreen] = useState<Screen>("welcome")
   const [lastPayload, setLastPayload] = useState<Payload | null>(null)

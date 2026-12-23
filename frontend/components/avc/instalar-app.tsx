@@ -137,31 +137,33 @@ export function AvisoInstalar({ permitido }: { permitido: boolean }) {
             transition={{ duration: reduce ? 0 : 0.3, ease: "easeOut" }}
             className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md sm:inset-x-auto sm:right-4"
           >
-            <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3 shadow-lg">
+            <div className="flex items-start gap-3 rounded-2xl border border-border bg-card p-3 shadow-lg">
               <Image src="/icon-192.png" alt="" width={44} height={44} className="size-11 shrink-0 rounded-xl border border-border" />
-              <div className="flex min-w-0 flex-1 flex-col">
-                <p className="text-sm font-semibold text-foreground">Instale a CuidaAVC</p>
-                <p className="text-xs leading-snug text-muted-foreground">
-                  {embutido ? "Abra no navegador para a poder instalar." : "Abre num toque e funciona sem internet."}
-                </p>
+              <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+                <div className="flex flex-col">
+                  <p className="text-sm font-semibold text-foreground">Instale a CuidaAVC</p>
+                  <p className="text-xs leading-snug text-muted-foreground">
+                    {embutido ? "Abra no navegador para a poder instalar." : "Abre num toque e funciona sem internet."}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  className="rounded-full"
+                  onClick={async () => {
+                    const resultado = await instalar()
+                    // Recusou a janela do navegador: não voltamos a insistir já.
+                    if (resultado === "recusada") dispensar()
+                  }}
+                >
+                  <Download data-icon="inline-start" />
+                  {estado.nativo ? "Instalar" : "Como instalar"}
+                </Button>
               </div>
-              <Button
-                size="sm"
-                className="shrink-0 rounded-full"
-                onClick={async () => {
-                  const resultado = await instalar()
-                  // Recusou a janela do navegador: não voltamos a insistir já.
-                  if (resultado === "recusada") dispensar()
-                }}
-              >
-                <Download data-icon="inline-start" />
-                {estado.nativo ? "Instalar" : "Como instalar"}
-              </Button>
               <button
                 type="button"
                 onClick={dispensar}
                 aria-label="Agora não"
-                className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring/50"
+                className="-mr-1 -mt-1 flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring/50"
               >
                 <X className="size-4" aria-hidden />
               </button>
